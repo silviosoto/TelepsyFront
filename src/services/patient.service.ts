@@ -5,6 +5,10 @@ export const patientService = {
         return fetchClient('/patient/profile');
     },
 
+    async getPatientById(id: number) {
+        return fetchClient(`/patient/${id}`);
+    },
+
     async updateProfile(profileData: any) {
         return fetchClient('/patient/profile', {
             method: 'PUT',

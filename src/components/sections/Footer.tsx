@@ -2,9 +2,52 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Facebook, Instagram, Twitter } from "lucide-react";
+import { Facebook, Instagram, Linkedin, Music2, Twitter, Youtube } from "lucide-react";
+import { useSocialLinks } from "@/hooks/useSocialLinks";
+import { isSafeHttpUrl } from "@/services/settings.service";
+import { WhatsAppIcon } from "@/components/dashboard/SupportWhatsAppButton";
 
 export const Footer = () => {
+    const { socialLinks } = useSocialLinks();
+
+    const activeSocialItems = [
+        {
+            name: "WhatsApp",
+            href: socialLinks.whatsAppUrl,
+            icon: <WhatsAppIcon className="w-5 h-5" />,
+        },
+        {
+            name: "Instagram",
+            href: socialLinks.instagramUrl,
+            icon: <Instagram className="w-5 h-5" />,
+        },
+        {
+            name: "Facebook",
+            href: socialLinks.facebookUrl,
+            icon: <Facebook className="w-5 h-5" />,
+        },
+        {
+            name: "X / Twitter",
+            href: socialLinks.twitterUrl,
+            icon: <Twitter className="w-5 h-5" />,
+        },
+        {
+            name: "LinkedIn",
+            href: socialLinks.linkedInUrl,
+            icon: <Linkedin className="w-5 h-5" />,
+        },
+        {
+            name: "TikTok",
+            href: socialLinks.tikTokUrl,
+            icon: <Music2 className="w-5 h-5" />,
+        },
+        {
+            name: "YouTube",
+            href: socialLinks.youTubeUrl,
+            icon: <Youtube className="w-5 h-5" />,
+        },
+    ].filter((item) => isSafeHttpUrl(item.href));
+
     return (
         <footer className="bg-white border-t border-gray-100 py-12 text-sm text-foreground/60">
             <div className="max-w-7xl mx-auto px-6 grid md:grid-cols-4 gap-8">
@@ -22,18 +65,30 @@ export const Footer = () => {
                     <p className="max-w-xs mb-6">
                         Conectando bienestar mental con tecnología humana. Tu espacio seguro para crecer.
                     </p>
-                    <div className="flex gap-4">
-                        <Link href="#" className="hover:text-primary transition-colors"><Instagram className="w-5 h-5" /></Link>
-                        <Link href="#" className="hover:text-primary transition-colors"><Facebook className="w-5 h-5" /></Link>
-                        <Link href="#" className="hover:text-primary transition-colors"><Twitter className="w-5 h-5" /></Link>
-                    </div>
+                    {activeSocialItems.length > 0 && (
+                        <div className="flex gap-4">
+                            {activeSocialItems.map((item) => (
+                                <a
+                                    key={item.name}
+                                    href={item.href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={item.name}
+                                    title={item.name}
+                                    className="hover:text-primary transition-colors"
+                                >
+                                    {item.icon}
+                                </a>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 <div>
                     <h4 className="font-bold text-foreground mb-4">Plataforma</h4>
                     <ul className="space-y-2">
-                        <li><Link href="#" className="hover:text-primary transition-colors">Cómo funciona</Link></li>
-                        <li><Link href="#" className="hover:text-primary transition-colors">Nuestros Psicólogos</Link></li>
+                        <li><Link href="/#how-it-works" className="hover:text-primary transition-colors">Cómo funciona</Link></li>
+                        <li><Link href="/psychologists" className="hover:text-primary transition-colors">Nuestros Psicólogos</Link></li>
                         <li><Link href="#" className="hover:text-primary transition-colors">Precios</Link></li>
                         <li><Link href="#" className="hover:text-primary transition-colors">Empresas</Link></li>
                     </ul>

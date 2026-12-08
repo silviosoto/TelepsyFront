@@ -1,21 +1,17 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
 import {
     Search,
     Calendar,
-    User,
     CreditCard,
     RefreshCw,
-    CheckCircle2,
-    Clock,
     DollarSign,
-    ExternalLink,
-    Filter
+    Download
 } from "lucide-react";
 import { Input } from "@/components/Input";
 import { Button } from "@/components/Button";
+import { DataTable, DataTableColumn } from "@/components/DataTable";
 import { toast } from "sonner";
 import { adminService } from "@/services/admin.service";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
@@ -44,6 +40,10 @@ export default function AdminPaymentsPage() {
     const [payments, setPayments] = useState<PaymentItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isProcessing, setIsProcessing] = useState<number | null>(null);
+    const [selectedAppointmentIds, setSelectedAppointmentIds] = useState<number[]>([]);
+    const [page, setPage] = useState(1);
+    const [pageSize] = useState(10);
+    const [totalCount, setTotalCount] = useState(0);
 
     // Modal state
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -84,10 +84,19 @@ export default function AdminPaymentsPage() {
                 psychId,
                 patientId,
                 startDate || undefined,
-                endDate || undefined
+                endDate || undefined,
+                searchTerm || undefined,
+                statusFilter,
+                page,
+                pageSize
             );
-            if (Array.isArray(data)) {
-                setPayments(data);
+
+            if (data?.data) {
+                setPayments(data.data);
+                setTotalCount(data.totalCount || 0);
+            } else {
+                setPayments([]);
+                setTotalCount(0);
             }
         } catch (error) {
             console.error(error);
@@ -102,12 +111,94 @@ export default function AdminPaymentsPage() {
     }, []);
 
     useEffect(() => {
+        setPage(1);
+    }, [selectedPsychologistId, selectedPatientId, startDate, endDate, searchTerm, statusFilter]);
+
+    useEffect(() => {
         fetchPayments();
-    }, [selectedPsychologistId, selectedPatientId, startDate, endDate]);
+    }, [page, selectedPsychologistId, selectedPatientId, startDate, endDate, searchTerm, statusFilter, pageSize]);
+
+    useEffect(() => {
+        setSelectedAppointmentIds(prev => prev.filter(id =>
+            payments.some(p =>
+                p.appointmentId === id &&
+                !p.isPaidToPsychologist &&
+                p.patientAttended &&
+                p.psychologistAttended
+            )
+        ));
+    }, [payments]);
+
+    const toggleAppointmentSelection = (payment: PaymentItem) => {
+        if (payment.isPaidToPsychologist) return;
+        if (!payment.patientAttended || !payment.psychologistAttended) {
+            toast.error("Solo se pueden liquidar sesiones con asistencia confirmada del paciente y del psicólogo.");
+            return;
+        }
+
+        const alreadySelected = selectedAppointmentIds.includes(payment.appointmentId);
+        const currentSelection = payments.filter(p => selectedAppointmentIds.includes(p.appointmentId));
+
+        if (!alreadySelected) {
+            if (currentSelection.length > 0 && currentSelection.some(p => p.psychologistId !== payment.psychologistId)) {
+                toast.error("Solo puedes liquidar sesiones del mismo psicólogo a la vez.");
+                return;
+            }
+
+            setSelectedAppointmentIds(prev => [...prev, payment.appointmentId]);
+            return;
+        }
+
+        setSelectedAppointmentIds(prev => prev.filter(id => id !== payment.appointmentId));
+    };
 
     const handleProcessPayout = (psychologistId: number, appointmentId: number) => {
         setSelectedPayout({ psychId: psychologistId, apptId: appointmentId });
         setIsModalOpen(true);
+    };
+
+    const handleBulkPayout = async () => {
+        if (selectedAppointmentIds.length === 0) {
+            toast.error("Selecciona al menos una sesión para liquidar.");
+            return;
+        }
+
+        const selectedPayments = payments.filter(p => selectedAppointmentIds.includes(p.appointmentId));
+        if (selectedPayments.length === 0) {
+            toast.error("Las sesiones seleccionadas ya no están disponibles.");
+            return;
+        }
+
+        const invalidPayments = selectedPayments.filter(p => !p.patientAttended || !p.psychologistAttended);
+        if (invalidPayments.length > 0) {
+            toast.error("Solo se pueden liquidar sesiones con asistencia confirmada del paciente y del psicólogo.");
+            return;
+        }
+
+        const distinctPsychologists = new Set(selectedPayments.map(p => p.psychologistId));
+        if (distinctPsychologists.size > 1) {
+            toast.error("La liquidación masiva debe hacerse por un solo psicólogo.");
+            return;
+        }
+
+        const psychologistId = selectedPayments[0].psychologistId;
+        setIsProcessing(-1);
+        setIsModalOpen(false);
+
+        try {
+            await adminService.processPayout({
+                psychologistId,
+                appointmentIds: selectedAppointmentIds
+            });
+            toast.success(`Se liquidaron ${selectedAppointmentIds.length} sesiones correctamente.`);
+            setSelectedAppointmentIds([]);
+            fetchPayments();
+        } catch (error: any) {
+            console.error(error);
+            toast.error(error.message || "Error al procesar la liquidación masiva.");
+        } finally {
+            setIsProcessing(null);
+        }
     };
 
     const confirmPayout = async () => {
@@ -123,6 +214,7 @@ export default function AdminPaymentsPage() {
                 appointmentIds: [apptId]
             });
             toast.success("Pago procesado exitosamente.");
+            setSelectedAppointmentIds(prev => prev.filter(id => id !== apptId));
             fetchPayments();
         } catch (error: any) {
             console.error(error);
@@ -132,19 +224,25 @@ export default function AdminPaymentsPage() {
         }
     };
 
-    const filteredPayments = payments.filter(p => {
-        const matchesSearch =
-            p.psychologistName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            p.patientName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            p.invoiceNumber?.toLowerCase().includes(searchTerm.toLowerCase());
+    const handleExportReport = async () => {
+        try {
+            const psychId = selectedPsychologistId === "all" ? undefined : parseInt(selectedPsychologistId);
+            const patientId = selectedPatientId === "all" ? undefined : parseInt(selectedPatientId);
 
-        const matchesStatus =
-            statusFilter === "all" ||
-            (statusFilter === "pending" && !p.isPaidToPsychologist) ||
-            (statusFilter === "paid" && p.isPaidToPsychologist);
-
-        return matchesSearch && matchesStatus;
-    });
+            await adminService.exportPaymentReport(
+                psychId,
+                patientId,
+                startDate || undefined,
+                endDate || undefined,
+                searchTerm || undefined,
+                statusFilter
+            );
+            toast.success("Reporte Excel generado correctamente.");
+        } catch (error: any) {
+            console.error(error);
+            toast.error(error.message || "Error al generar el reporte Excel.");
+        }
+    };
 
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('es-CO', {
@@ -154,6 +252,136 @@ export default function AdminPaymentsPage() {
         }).format(amount);
     };
 
+    const tableColumns: DataTableColumn<PaymentItem>[] = [
+        {
+            key: 'selection',
+            header: (
+                <input
+                    type="checkbox"
+                    checked={payments.filter(p => !p.isPaidToPsychologist && p.patientAttended && p.psychologistAttended).length > 0 && payments.filter(p => !p.isPaidToPsychologist && p.patientAttended && p.psychologistAttended).every(p => selectedAppointmentIds.includes(p.appointmentId))}
+                    onChange={(e) => {
+                        const pending = payments.filter(p => !p.isPaidToPsychologist && p.patientAttended && p.psychologistAttended);
+                        if (e.target.checked) {
+                            const psychologistIds = new Set(pending.map(p => p.psychologistId));
+                            if (psychologistIds.size > 1) {
+                                toast.error("La selección masiva debe hacerse por un solo psicólogo.");
+                                return;
+                            }
+                            setSelectedAppointmentIds(prev => [...new Set([...prev, ...pending.map(p => p.appointmentId)])]);
+                        } else {
+                            setSelectedAppointmentIds(prev => prev.filter(id => !pending.some(p => p.appointmentId === id)));
+                        }
+                    }}
+                    className="h-4 w-4 rounded border-gray-300"
+                    aria-label="Seleccionar todas las sesiones visibles"
+                />
+            ),
+            render: (payment) => (!payment.isPaidToPsychologist && payment.patientAttended && payment.psychologistAttended ? (
+                <input
+                    type="checkbox"
+                    checked={selectedAppointmentIds.includes(payment.appointmentId)}
+                    onChange={() => toggleAppointmentSelection(payment)}
+                    className="h-4 w-4 rounded border-gray-300"
+                    aria-label={`Seleccionar sesión ${payment.invoiceNumber}`}
+                />
+            ) : (
+                <span className="text-[10px] text-foreground/40 italic">Sin elegibilidad</span>
+            )),
+            className: "w-12"
+        },
+        {
+            key: 'date',
+            header: 'Fecha',
+            render: (payment) => <span className="text-sm text-foreground/70">{new Date(payment.date).toLocaleDateString('es-CO')}</span>
+        },
+        {
+            key: 'invoice',
+            header: 'Factura',
+            render: (payment) => (
+                <div className="text-sm">
+                    <div className="font-semibold text-foreground">{payment.invoiceNumber}</div>
+                    <div className="text-foreground/50">{payment.appointmentId}</div>
+                </div>
+            )
+        },
+        {
+            key: 'psychologist',
+            header: 'Psicólogo / Servicio',
+            render: (payment) => (
+                <div className="text-sm">
+                    <div className="font-semibold text-foreground">{payment.psychologistName}</div>
+                    <div className="text-foreground/50">{payment.serviceName}</div>
+                </div>
+            )
+        },
+        {
+            key: 'patient',
+            header: 'Paciente',
+            render: (payment) => (
+                <div className="text-sm">
+                    <div className="font-semibold text-foreground">{payment.patientName}</div>
+                    <div className="text-foreground/50">#{payment.patientId}</div>
+                </div>
+            )
+        },
+        {
+            key: 'total',
+            header: 'Total',
+            render: (payment) => <div className="text-sm font-medium text-right">{formatCurrency(payment.totalAmount)}</div>,
+            className: 'text-right'
+        },
+        {
+            key: 'commission',
+            header: 'Comisión',
+            render: (payment) => <div className="text-sm font-medium text-right">{formatCurrency(payment.platformCommission)}</div>,
+            className: 'text-right'
+        },
+        {
+            key: 'share',
+            header: 'A Pagar',
+            render: (payment) => <div className="text-sm font-bold text-right text-primary">{formatCurrency(payment.psychologistShare)}</div>,
+            className: 'text-right text-primary'
+        },
+        {
+            key: 'attendance',
+            header: 'Asistencia',
+            render: (payment) => (
+                <div className="text-xs">
+                    <div className={payment.patientAttended ? "text-green-600" : "text-foreground/40"}>Pac: {payment.patientAttended ? 'Sí' : 'No'}</div>
+                    <div className={payment.psychologistAttended ? "text-green-600" : "text-foreground/40"}>Psi: {payment.psychologistAttended ? 'Sí' : 'No'}</div>
+                </div>
+            )
+        },
+        {
+            key: 'status',
+            header: 'Estado',
+            render: (payment) => (
+                <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${payment.isPaidToPsychologist ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                    {payment.isPaidToPsychologist ? 'Pagado' : 'Pendiente'}
+                </span>
+            )
+        },
+        {
+            key: 'action',
+            header: 'Acción',
+            render: (payment) => (
+                payment.isPaidToPsychologist ? (
+                    <span className="text-xs text-foreground/40">Finalizado</span>
+                ) : (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleProcessPayout(payment.psychologistId, payment.appointmentId)}
+                        disabled={isProcessing === payment.appointmentId || !payment.patientAttended || !payment.psychologistAttended}
+                        className="h-9 rounded-lg"
+                    >
+                        {isProcessing === payment.appointmentId ? 'Procesando...' : 'Liquidar'}
+                    </Button>
+                )
+            )
+        }
+    ];
+
     return (
         <div className="space-y-8 pb-12">
             {/* Header */}
@@ -162,11 +390,20 @@ export default function AdminPaymentsPage() {
                     <h1 className="text-3xl font-bold text-foreground mb-1">Gestión de Pagos</h1>
                     <p className="text-foreground/60">Administra los pagos de los pacientes y liquida las sesiones a los psicólogos.</p>
                 </div>
-                <Link href="/dashboard/admin/payments/history">
-                    <Button variant="outline" className="h-11 rounded-2xl shadow-lg border-primary/20 text-primary hover:bg-primary/5">
-                        <CreditCard className="w-4 h-4 mr-2" /> Ver Historial
+                <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                        variant="outline"
+                        onClick={handleExportReport}
+                        className="h-11 rounded-2xl shadow-lg border-primary/20 text-primary hover:bg-primary/5"
+                    >
+                        <Download className="w-4 h-4 mr-2" /> Descargar Excel
                     </Button>
-                </Link>
+                    <Link href="/dashboard/admin/payments/history">
+                        <Button variant="outline" className="h-11 rounded-2xl shadow-lg border-primary/20 text-primary hover:bg-primary/5">
+                            <CreditCard className="w-4 h-4 mr-2" /> Ver Historial
+                        </Button>
+                    </Link>
+                </div>
             </div>
 
             {/* Filters */}
@@ -244,8 +481,8 @@ export default function AdminPaymentsPage() {
                             className="bg-secondary/5 border border-glass-border rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 font-medium"
                         >
                             <option value="all">Todos los estados</option>
-                            <option value="pending">Pendientes de Pago</option>
-                            <option value="paid">Pagados al Psicólogo</option>
+                            <option value="pending">Solo pendientes por liquidar</option>
+                            <option value="paid">Liquidados</option>
                         </select>
                         <Button
                             variant="outline"
@@ -265,131 +502,33 @@ export default function AdminPaymentsPage() {
                 </div>
             </div>
 
-            {/* Table */}
-            <div className="bg-white rounded-3xl shadow-sm border border-glass-border overflow-hidden">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                        <thead>
-                            <tr className="bg-secondary/5 border-b border-glass-border text-foreground/60 text-sm">
-                                <th className="p-4 font-semibold uppercase tracking-wider">Fecha</th>
-                                <th className="p-4 font-semibold uppercase tracking-wider">Factura</th>
-                                <th className="p-4 font-semibold uppercase tracking-wider">Psicólogo / Servicio</th>
-                                <th className="p-4 font-semibold uppercase tracking-wider">Paciente</th>
-                                <th className="p-4 font-semibold uppercase tracking-wider text-right">Total</th>
-                                <th className="p-4 font-semibold uppercase tracking-wider text-right">Comisión</th>
-                                <th className="p-4 font-semibold uppercase tracking-wider text-right text-primary">A Pagar</th>
-                                <th className="p-4 font-semibold uppercase tracking-wider">Asistencia</th>
-                                <th className="p-4 font-semibold uppercase tracking-wider">Estado</th>
-                                <th className="p-4 font-semibold uppercase tracking-wider">Acción</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {isLoading ? (
-                                <tr>
-                                    <td colSpan={9} className="p-8 text-center text-foreground/40">
-                                        <div className="flex justify-center items-center gap-3">
-                                            <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                                        </div>
-                                        <div className="mt-2">Cargando pagos...</div>
-                                    </td>
-                                </tr>
-                            ) : filteredPayments.length === 0 ? (
-                                <tr>
-                                    <td colSpan={9} className="p-12 text-center text-foreground/40">
-                                        <div className="flex justify-center mb-4">
-                                            <CreditCard className="w-12 h-12 text-foreground/20" />
-                                        </div>
-                                        No se encontraron registros de pagos.
-                                    </td>
-                                </tr>
-                            ) : (
-                                filteredPayments.map((payment, index) => (
-                                    <motion.tr
-                                        key={`${payment.appointmentId}-${index}`}
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ delay: index * 0.03 }}
-                                        className="border-b border-glass-border/50 hover:bg-secondary/5 transition-colors group"
-                                    >
-                                        <td className="p-4 text-sm text-foreground/70">
-                                            {new Date(payment.date).toLocaleDateString()}
-                                        </td>
-                                        <td className="p-4 text-sm font-medium">
-                                            <span className="bg-secondary/10 px-2 py-1 rounded text-foreground/60 lowercase">
-                                                {payment.invoiceNumber}
-                                            </span>
-                                        </td>
-                                        <td className="p-4">
-                                            <div className="flex flex-col">
-                                                <span className="font-bold text-foreground">{payment.psychologistName}</span>
-                                                <span className="text-xs text-foreground/50">{payment.serviceName}</span>
-                                                <div className="mt-1 flex items-center gap-1.5 p-1.5 bg-primary/5 rounded-lg border border-primary/10 w-fit">
-                                                    <span className="text-[9px] font-black uppercase text-primary tracking-tighter">Cuenta:</span>
-                                                    <span className="text-[10px] text-foreground/60 font-medium">{payment.psychologistPaymentAccount || 'Sin configurar'}</span>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="p-4">
-                                            <span className="text-sm text-foreground/70">{payment.patientName}</span>
-                                        </td>
-                                        <td className="p-4 text-right text-sm font-medium">
-                                            {formatCurrency(payment.totalAmount)}
-                                        </td>
-                                        <td className="p-4 text-right text-sm text-red-500 font-medium">
-                                            -{formatCurrency(payment.platformCommission)}
-                                        </td>
-                                        <td className="p-4 text-right text-sm text-primary font-bold">
-                                            {formatCurrency(payment.psychologistShare)}
-                                        </td>
-                                        <td className="p-4">
-                                            <div className="flex flex-col gap-1">
-                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full w-fit ${payment.patientAttended ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                                                    Pac: {payment.patientAttended ? 'Sí' : 'No'}
-                                                </span>
-                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full w-fit ${payment.psychologistAttended ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                                                    Psi: {payment.psychologistAttended ? 'Sí' : 'No'}
-                                                </span>
-                                            </div>
-                                        </td>
-                                        <td className="p-4">
-                                            {payment.isPaidToPsychologist ? (
-                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700">
-                                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                                    Liquidado
-                                                </span>
-                                            ) : (
-                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700">
-                                                    <Clock className="w-3.5 h-3.5" />
-                                                    Pendiente
-                                                </span>
-                                            )}
-                                        </td>
-                                        <td className="p-4">
-                                            {!payment.isPaidToPsychologist && (
-                                                <Button
-                                                    size="sm"
-                                                    onClick={() => handleProcessPayout(payment.psychologistId, payment.appointmentId)}
-                                                    disabled={isProcessing === payment.appointmentId || !payment.psychologistAttended}
-                                                    className="h-9 px-4 rounded-xl shadow-lg shadow-primary/20"
-                                                >
-                                                    {isProcessing === payment.appointmentId ? (
-                                                        <RefreshCw className="w-4 h-4 animate-spin" />
-                                                    ) : (
-                                                        <>
-                                                            <DollarSign className="w-4 h-4 mr-1.5" />
-                                                            Liquidar
-                                                        </>
-                                                    )}
-                                                </Button>
-                                            )}
-                                        </td>
-                                    </motion.tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
+            {selectedAppointmentIds.length > 0 && (
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 bg-primary/5 border border-primary/20 rounded-2xl p-4">
+                    <div className="text-sm font-medium text-foreground/80">
+                        {selectedAppointmentIds.length} sesión(es) seleccionada(s) para liquidar.
+                    </div>
+                    <Button
+                        onClick={handleBulkPayout}
+                        className="h-10 rounded-xl"
+                        disabled={isProcessing !== null}
+                    >
+                        <DollarSign className="w-4 h-4 mr-2" />
+                        Liquidar seleccionados
+                    </Button>
                 </div>
-            </div>
+            )}
+
+            <DataTable
+                columns={tableColumns}
+                data={payments}
+                isLoading={isLoading}
+                emptyMessage="No se encontraron registros de pagos."
+                showPagination={totalCount > 0}
+                page={page}
+                pageSize={pageSize}
+                totalCount={totalCount}
+                onPageChange={(nextPage) => setPage(nextPage)}
+            />
 
             <ConfirmationModal
                 isOpen={isModalOpen}

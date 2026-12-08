@@ -13,6 +13,23 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async headers() {
+    return [
+      {
+        source: '/session/:path*',
+        headers: [
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(self "https://*.daily.co"), microphone=(self "https://*.daily.co"), fullscreen=(self "https://*.daily.co"), display-capture=(self "https://*.daily.co")',
+          },
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-src 'self' https://*.daily.co;",
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

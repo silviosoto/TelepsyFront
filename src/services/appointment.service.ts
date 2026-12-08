@@ -1,5 +1,22 @@
 import { fetchClient } from "@/lib/api-client";
 
+export interface JoinAppointmentSessionResponse {
+    link: string;
+    roomUrl: string;
+    token: string;
+    roomName: string;
+    isOwner: boolean;
+    appointmentId: number;
+    psychologistId: number;
+    appointmentStatus: number;
+    hasReview: boolean;
+    scheduledTime: string;
+    durationMinutes: number;
+    therapyName: string;
+    participantDisplayName: string;
+    counterpartName: string;
+}
+
 export const appointmentService = {
     async getAppointments(filter: any = {}) {
         // Fetch only appointments for the currently logged-in patient
@@ -97,9 +114,10 @@ export const appointmentService = {
         if (filter.status !== undefined) {
             filtered = filtered.filter(a => a.status === filter.status);
         } else if (filter.onlyPaid) {
-            // Paid means Confirmed (1), Completed (2), or NoShow (4)
-            // Cancelled (3) might also be "paid" depending on policy, but usually we filter out Pending (0)
-            filtered = filtered.filter(a => a.status !== 0);
+            filtered = filtered.filter(a =>
+                a.isPaidToPsychologist === true ||
+                (a.isPaidToPsychologist === undefined && a.status !== 0)
+            );
         }
 
         // Paginate
@@ -128,7 +146,7 @@ export const appointmentService = {
         });
     },
 
-    async joinAppointment(id: number) {
-        return fetchClient(`/appointments/${id}/join`);
+    async joinAppointment(id: number): Promise<JoinAppointmentSessionResponse | null> {
+        return fetchClient<JoinAppointmentSessionResponse>(`/appointments/${id}/join`);
     }
 };

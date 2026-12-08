@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { User, Calendar, Users, LogOut, Settings, Briefcase, Clock, Tag, BarChart3 } from "lucide-react";
+import { User, Calendar, Users, LogOut, Settings, Briefcase, Clock, Tag, BarChart3, Receipt } from "lucide-react";
 import { authService } from "@/services/auth.service";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/Button";
 import { X } from "lucide-react";
 import { UserAvatar } from "./UserAvatar";
+import { SupportWhatsAppButton } from "./SupportWhatsAppButton";
 
 const navItems = [
     { name: "Mi Perfil", href: "/dashboard/psychologist/profile", icon: User },
@@ -17,6 +18,7 @@ const navItems = [
     { name: "Mis Citas", href: "/dashboard/psychologist/appointments", icon: Calendar },
     { name: "Mis Pacientes", href: "/dashboard/psychologist/patients", icon: Users },
     { name: "Mi Producción", href: "/dashboard/psychologist/reports", icon: BarChart3 },
+    { name: "Mis Liquidaciones", href: "/dashboard/psychologist/payouts", icon: Receipt },
 ];
 
 interface SidebarProps {
@@ -63,7 +65,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                     })}
                 </nav>
 
-                <div className="p-4 border-t border-glass-border space-y-4">
+                <div className="p-4 border-t border-glass-border space-y-3">
+                    <SupportWhatsAppButton onNavigate={onClose} />
                     <UserAvatar className="px-2" />
                     <Button
                         variant="ghost"

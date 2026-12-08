@@ -1,4 +1,4 @@
-import { fetchClient } from "@/lib/api-client";
+import { clearAuthSession, fetchClient } from "@/lib/api-client";
 
 export const authService = {
     async login(credentials: any) {
@@ -16,19 +16,23 @@ export const authService = {
     },
 
     async logout() {
-        localStorage.removeItem('token');
-        // Add any server-side cleanup if necessary
+        clearAuthSession();
+        if (typeof window !== 'undefined') {
+            window.location.href = '/login';
+        }
     },
 
     getToken() {
         if (typeof window !== 'undefined') {
-            return localStorage.getItem('token');
+            const token = localStorage.getItem('token');
+            return token && !token.startsWith('undefined') ? token : null;
         }
         return null;
     },
 
     isAuthenticated() {
-        return !!this.getToken();
+        const token = this.getToken();
+        return !!token && !token.startsWith('undefined');
     },
 
     getRole() {
@@ -43,6 +47,7 @@ export const authService = {
                     return JSON.parse(userStr);
                 } catch (e) {
                     console.error("Error parsing user from localStorage", e);
+                    clearAuthSession();
                 }
             }
         }

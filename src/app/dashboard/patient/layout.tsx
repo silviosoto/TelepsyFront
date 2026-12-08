@@ -8,6 +8,7 @@ import { authService } from "@/services/auth.service";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/Button";
 import { UserAvatar } from "@/components/dashboard/UserAvatar";
+import { SupportWhatsAppButton } from "@/components/dashboard/SupportWhatsAppButton";
 
 const menuItems = [
     { label: "Inicio", href: "/dashboard/patient", icon: Home },
@@ -69,7 +70,8 @@ export default function PatientDashboardLayout({
                     })}
                 </nav>
 
-                <div className="p-4 border-t border-glass-border space-y-4">
+                <div className="p-4 border-t border-glass-border space-y-3">
+                    <SupportWhatsAppButton onNavigate={() => setIsSidebarOpen(false)} />
                     <UserAvatar className="px-2" />
                     <Button
                         variant="ghost"
@@ -88,12 +90,15 @@ export default function PatientDashboardLayout({
             {/* Mobile Header */}
             <div className="fixed top-0 left-0 right-0 h-16 bg-white border-b border-glass-border md:hidden z-20 flex items-center justify-between px-4">
                 <Logo />
-                <button
-                    className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-                    onClick={() => setIsSidebarOpen(true)}
-                >
-                    <Menu className="h-6 w-6" />
-                </button>
+                <div className="flex items-center gap-2">
+                    <SupportWhatsAppButton variant="icon" />
+                    <button
+                        className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                        onClick={() => setIsSidebarOpen(true)}
+                    >
+                        <Menu className="h-6 w-6" />
+                    </button>
+                </div>
             </div>
 
             {/* Main Content */}

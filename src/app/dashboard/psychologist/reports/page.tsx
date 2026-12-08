@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { psychologistService } from "@/services/psychologist.service";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
@@ -15,7 +16,8 @@ import {
     Filter,
     ArrowUpRight,
     ArrowDownRight,
-    DollarSign
+    DollarSign,
+    Receipt
 } from "lucide-react";
 import { parseApiDate } from "@/lib/utils";
 import { toast } from "sonner";
@@ -31,6 +33,7 @@ interface ProductivityItem {
     status: string;
     patientAttended: boolean;
     psychologistAttended: boolean;
+    isPaidToPsychologist: boolean;
 }
 
 interface ReportData {
@@ -123,6 +126,12 @@ export default function ReportsPage() {
                     </h1>
                     <p className="text-gray-500 mt-1">Monitorea el desempeño de tus sesiones y tus ingresos netos.</p>
                 </div>
+                <Link href="/dashboard/psychologist/payouts">
+                    <Button variant="outline" className="rounded-xl border-primary/20 text-primary hover:bg-primary/5">
+                        <Receipt className="w-4 h-4 mr-2" />
+                        Ver Mis Liquidaciones
+                    </Button>
+                </Link>
             </header>
 
             {/* Filters */}
@@ -217,6 +226,7 @@ export default function ReportsPage() {
                                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">Comisión</th>
                                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">Neto</th>
                                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Asistencia</th>
+                                <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">Pago</th>
                                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">Estado</th>
                             </tr>
                         </thead>
@@ -224,12 +234,12 @@ export default function ReportsPage() {
                             {loading ? (
                                 Array(5).fill(0).map((_, i) => (
                                     <tr key={i} className="animate-pulse">
-                                        <td colSpan={7} className="px-6 py-4 h-16 bg-gray-50/20"></td>
+                                        <td colSpan={9} className="px-6 py-4 h-16 bg-gray-50/20"></td>
                                     </tr>
                                 ))
                             ) : report?.items.length === 0 ? (
                                 <tr>
-                                    <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
+                                    <td colSpan={9} className="px-6 py-12 text-center text-gray-500">
                                         No se encontraron datos para los filtros seleccionados.
                                     </td>
                                 </tr>
@@ -266,6 +276,11 @@ export default function ReportsPage() {
                                                     Tú: {item.psychologistAttended ? 'Sí' : 'No'}
                                                 </span>
                                             </div>
+                                        </td>
+                                        <td className="px-6 py-4 text-center">
+                                            <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${item.isPaidToPsychologist ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                                                {item.isPaidToPsychologist ? 'Pagado' : 'Pendiente'}
+                                            </span>
                                         </td>
                                         <td className="px-6 py-4 text-center">
                                             <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded-full ${item.status === 'Completed' || item.status === '2' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' :

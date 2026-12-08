@@ -13,6 +13,7 @@ export interface PsychologistUI {
     experience: number;
     price: number;
     rating: string;
+    averageRating: number;
     reviews: number;
     available: boolean;
     tags: string[];
@@ -65,8 +66,9 @@ export const psychologistService = {
             documentNumber: psy.person?.documentNumber || '',
             experience: psy.experienceYears || 5,
             price: psy.sessionRate || 100000,
-            rating: (4.5).toFixed(1),
-            reviews: 42,
+            averageRating: Number(psy.averageRating ?? 0),
+            rating: Number(psy.reviewsCount ?? 0) > 0 ? Number(psy.averageRating ?? 0).toFixed(1) : 'Nuevo',
+            reviews: Number(psy.reviewsCount ?? 0),
             available: true,
             tags: this.extractTags(psy),
             profilePicture: psy.profilePicturePath,

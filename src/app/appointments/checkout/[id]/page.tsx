@@ -1,16 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import type { SVGProps } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
     Calendar,
-    Clock,
     User,
-    CreditCard,
-    ShieldCheck,
     ArrowLeft,
-    ChevronRight,
     CheckCircle2,
     Lock,
     Info
@@ -20,6 +17,7 @@ import { Footer } from "@/components/sections/Footer";
 import { Button } from "@/components/Button";
 import { appointmentService } from "@/services/appointment.service";
 import { paymentService } from "@/services/payment.service";
+import type { WompiCheckoutData } from "@/services/payment.service";
 import { toast } from "sonner";
 import { parseApiDate } from "@/lib/utils";
 
@@ -40,7 +38,8 @@ export default function CheckoutPage() {
     const [summary, setSummary] = useState<CheckoutSummary | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isProcessing, setIsProcessing] = useState(false);
-    const [checkoutData, setCheckoutData] = useState<any>(null);
+    const [checkoutData, setCheckoutData] = useState<WompiCheckoutData | null>(null);
+    const checkoutFormRef = useRef<HTMLFormElement>(null);
 
     useEffect(() => {
         const fetchSummary = async () => {
@@ -49,7 +48,7 @@ export default function CheckoutPage() {
                 const data = await appointmentService.getCheckoutSummary(id);
                 console.log("Sumary", { data })
                 setSummary(data);
-            } catch (error: any) {
+            } catch (error: unknown) {
                 console.error("Failed to fetch checkout summary", error);
                 toast.error("No se pudo cargar la información de la cita");
                 router.push("/");
@@ -59,33 +58,27 @@ export default function CheckoutPage() {
         };
 
         fetchSummary();
-    }, [id]);
+    }, [id, router]);
+
+    useEffect(() => {
+        if (!checkoutData || !checkoutFormRef.current) return;
+        checkoutFormRef.current.submit();
+    }, [checkoutData]);
 
     const handlePayment = async () => {
         if (!summary) return;
 
         setIsProcessing(true);
         try {
-            console.log(summary.invoiceId)
             const data = await paymentService.getCheckoutData(summary.invoiceId);
-            console.log({ data })
+            if (!data) {
+                throw new Error("No se recibió la información del checkout");
+            }
             setCheckoutData(data);
-
-            // Wait for state update then submit form
-            // Or just submit it programmatically
             toast.success("Redirigiendo a pasarela de pago...");
-
-            // Small timeout to ensure form is rendered if needed, 
-            // but we can also just use the data to create a form on the fly
-            setTimeout(() => {
-                const form = document.getElementById('payu-form') as HTMLFormElement;
-                console.log({ form })
-                if (form) form.submit();
-            }, 500);
-
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("Payment error:", error);
-            toast.error(error.message || "Error al procesar el pago");
+            toast.error(error instanceof Error ? error.message : "Error al procesar el pago");
             setIsProcessing(false);
         }
     };
@@ -214,7 +207,7 @@ export default function CheckoutPage() {
 
                                 <div className="space-y-4">
                                     <p className="text-[10px] text-center text-foreground/40 uppercase font-bold tracking-widest leading-relaxed">
-                                        Al hacer clic, serás redirigido a PayU para completar tu pago de forma segura.
+                                        Al hacer clic, serás redirigido a Wompi para completar tu pago de forma segura.
                                     </p>
 
                                     <Button
@@ -243,39 +236,27 @@ export default function CheckoutPage() {
                                 <span className="font-black text-xs">VISA</span>
                                 <span className="font-black text-xs">MASTERCARD</span>
                                 <span className="font-black text-xs">PSE</span>
-                                <span className="font-black text-xs">PayU</span>
+                                <span className="font-black text-xs">Wompi</span>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {/* Hidden PayU Form */}
+            {/* Wompi hosted checkout form */}
             {checkoutData && (
                 <form
-                    id="payu-form"
-                    method="post"
-                    action={checkoutData.checkoutUrl}
-                // className="hidden"
+                    ref={checkoutFormRef}
+                    method="GET"
+                    action="https://checkout.wompi.co/p/"
+                    className="hidden"
                 >
-                    <input name="merchantId" type="hidden" value={checkoutData.merchantId} />
-                    <input name="accountId" type="hidden" value={checkoutData.accountId} />
-                    <input name="description" type="hidden" value={checkoutData.description} />
-                    <input name="referenceCode" type="hidden" value={checkoutData.referenceCode} />
-                    <input name="amount" type="hidden" value={checkoutData.amount} />
-                    <input name="tax" type="hidden" value={checkoutData.tax} />
-                    <input name="taxReturnBase" type="hidden" value={checkoutData.taxReturnBase} />
+                    <input name="public-key" type="hidden" value={checkoutData.publicKey} />
                     <input name="currency" type="hidden" value={checkoutData.currency} />
-                    <input name="signature" type="hidden" value={checkoutData.signature} />
-                    <input name="test" type="hidden" value={checkoutData.test} />
-                    <input name="buyerEmail" type="hidden" value={checkoutData.buyerEmail} />
-                    <input name="responseUrl" type="hidden" value={checkoutData.responseUrl} />
-                    <input name="confirmationUrl" type="hidden" value={checkoutData.confirmationUrl} />
-                    <input
-                        type="hidden"
-                        name="paymentMethods"
-                        value="VISA,VISA_DEBIT,MASTERCARD,AMEX,PSE,NEQUI,BANCOLOMBIA_BUTTON"
-                    />
+                    <input name="amount-in-cents" type="hidden" value={checkoutData.amountInCents} />
+                    <input name="reference" type="hidden" value={checkoutData.reference} />
+                    <input name="signature:integrity" type="hidden" value={checkoutData.integritySignature} />
+                    <input name="redirect-url" type="hidden" value={checkoutData.redirectUrl} />
                 </form>
             )}
 
@@ -284,7 +265,7 @@ export default function CheckoutPage() {
     );
 }
 
-function ArrowRight(props: any) {
+function ArrowRight(props: SVGProps<SVGSVGElement>) {
     return (
         <svg
             {...props}

@@ -4,12 +4,16 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { Star, MapPin, Calendar, Clock, Award, BookOpen, MessageCircle, MessageSquare, CheckCircle, Shield, ArrowLeft, ChevronDown, Check, Package } from "lucide-react";
+import { Star, MapPin, Calendar, Clock, Award, BookOpen, MessageCircle, MessageSquare, CheckCircle, Shield, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Check, Package } from "lucide-react";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/sections/Footer";
 import { Button } from "@/components/Button";
 import { psychologistService, PsychologistProfileUI } from "@/services/psychologist.service";
 import { appointmentService } from "@/services/appointment.service";
+import { PsychologistReviewsResponse, reviewService } from "@/services/review.service";
+import { parseApiDate } from "@/lib/utils";
 import { toast } from "sonner";
 
 interface ScheduleItem {
@@ -38,6 +42,9 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
     const [patientPackages, setPatientPackages] = useState<any[]>([]);
     const [availableSlots, setAvailableSlots] = useState<any[]>([]);
     const [reasonForConsultation, setReasonForConsultation] = useState("");
+    const [reviewsData, setReviewsData] = useState<PsychologistReviewsResponse | null>(null);
+    const [reviewsPage, setReviewsPage] = useState(1);
+    const [isLoadingReviews, setIsLoadingReviews] = useState(true);
 
     useEffect(() => {
         const fetchPatientPackages = async () => {
@@ -99,6 +106,32 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
         document.addEventListener("mousedown", handleClickOutside);
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, [id]);
+
+    useEffect(() => {
+        if (!id) return;
+        let isActive = true;
+
+        const fetchReviews = async () => {
+            try {
+                setIsLoadingReviews(true);
+                const data = await reviewService.getPsychologistReviews(id, reviewsPage, 5);
+                if (isActive) {
+                    setReviewsData(data);
+                }
+            } catch (error) {
+                console.error("Failed to fetch psychologist reviews", error);
+            } finally {
+                if (isActive) {
+                    setIsLoadingReviews(false);
+                }
+            }
+        };
+
+        void fetchReviews();
+        return () => {
+            isActive = false;
+        };
+    }, [id, reviewsPage]);
 
     useEffect(() => {
         const day = selectedDate.getDay();
@@ -264,10 +297,24 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
                                         <MapPin className="w-4 h-4" />
                                         {psychologist.city}
                                     </div>
-                                    <div className="flex items-center gap-1 text-yellow-500 font-bold" aria-label={`Puntuación de ${psychologist.rating}`}>
-                                        <Star className="w-4 h-4 fill-current" />
-                                        {psychologist.rating} <span className="text-foreground/40 font-normal">({psychologist.reviews} reseñas)</span>
-                                    </div>
+                                    {(() => {
+                                        const totalReviews = reviewsData?.totalCount ?? psychologist.reviews;
+                                        const avgRating = reviewsData ? reviewsData.averageRating : psychologist.averageRating;
+                                        return totalReviews > 0 ? (
+                                            <div className="flex items-center gap-1 text-yellow-500 font-bold" aria-label={`Puntuación de ${avgRating.toFixed(1)}`}>
+                                                <Star className="w-4 h-4 fill-current" />
+                                                {avgRating.toFixed(1)}{" "}
+                                                <span className="text-foreground/40 font-normal">
+                                                    ({totalReviews} {totalReviews === 1 ? "reseña" : "reseñas"})
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            <div className="flex items-center gap-1 text-foreground/45 font-medium">
+                                                <Star className="w-4 h-4" />
+                                                <span>Sin reseñas aún</span>
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
 
                                 <div className="flex flex-wrap gap-2">
@@ -326,33 +373,132 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
                         <section
                             className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-glass-border"
                         >
-                            <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
-                                <MessageCircle className="w-5 h-5 text-primary" />
-                                Opiniones de pacientes
-                            </h2>
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                                <h2 className="text-xl font-bold flex items-center gap-2">
+                                    <MessageCircle className="w-5 h-5 text-primary" />
+                                    Opiniones de pacientes
+                                </h2>
 
-                            <div className="space-y-6">
-                                {[1, 2].map((review) => (
-                                    <div key={review} className="border-b border-glass-border last:border-0 pb-6 last:pb-0">
-                                        <div className="flex justify-between items-start mb-2">
-                                            <div className="flex items-center gap-2">
-                                                <div className="w-8 h-8 rounded-full bg-secondary/20 flex items-center justify-center font-bold text-xs">
-                                                    P{review}
+                                {reviewsData && reviewsData.totalCount > 0 && (
+                                    <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 px-3.5 py-1.5 rounded-full">
+                                        <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+                                        <span className="font-bold text-sm text-foreground">
+                                            {reviewsData.averageRating.toFixed(1)}
+                                        </span>
+                                        <span className="text-xs text-foreground/60">
+                                            · {reviewsData.totalCount} {reviewsData.totalCount === 1 ? "opinión verificada" : "opiniones verificadas"}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+
+                            {isLoadingReviews ? (
+                                <div className="space-y-4">
+                                    {[1, 2].map((skeleton) => (
+                                        <div key={skeleton} className="h-24 rounded-2xl bg-secondary/10 animate-pulse" />
+                                    ))}
+                                </div>
+                            ) : !reviewsData || reviewsData.items.length === 0 ? (
+                                <div className="text-center py-10 px-4 rounded-2xl bg-secondary/5 border border-dashed border-glass-border">
+                                    <Star className="w-8 h-8 text-foreground/20 mx-auto mb-3" />
+                                    <p className="font-bold text-foreground/70 mb-1">
+                                        Aún no hay reseñas para este especialista
+                                    </p>
+                                    <p className="text-sm text-foreground/50 max-w-md mx-auto">
+                                        Las opiniones aparecerán aquí cuando los pacientes califiquen sus consultas completadas.
+                                    </p>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="space-y-6">
+                                        {reviewsData.items.map((review) => (
+                                            <div key={review.id} className="border-b border-glass-border last:border-0 pb-6 last:pb-0">
+                                                <div className="flex flex-wrap justify-between items-start gap-3 mb-2.5">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                                                            {review.authorInitials}
+                                                        </div>
+                                                        <div>
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="font-bold text-sm text-foreground">
+                                                                    {review.authorDisplayName}
+                                                                </span>
+                                                                {!review.isAnonymous && (
+                                                                    <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                                                                        Paciente verificado
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <div className="flex flex-wrap items-center gap-2 text-xs text-foreground/45 mt-0.5">
+                                                                <span>
+                                                                    {format(parseApiDate(review.createdAt), "dd 'de' MMM, yyyy", { locale: es })}
+                                                                </span>
+                                                                {review.therapyName && (
+                                                                    <>
+                                                                        <span>•</span>
+                                                                        <span>{review.therapyName}</span>
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="flex items-center gap-0.5 text-yellow-500" aria-label={`${review.rating} de 5 estrellas`}>
+                                                        {[1, 2, 3, 4, 5].map((star) => (
+                                                            <Star
+                                                                key={star}
+                                                                className={`w-3.5 h-3.5 ${
+                                                                    star <= review.rating
+                                                                        ? "fill-current"
+                                                                        : "text-foreground/15"
+                                                                }`}
+                                                            />
+                                                        ))}
+                                                    </div>
                                                 </div>
-                                                <span className="font-bold text-sm">Paciente Verificado</span>
+
+                                                {review.comment ? (
+                                                    <p className="text-sm text-foreground/75 leading-relaxed italic">
+                                                        &ldquo;{review.comment}&rdquo;
+                                                    </p>
+                                                ) : (
+                                                    <p className="text-xs text-foreground/45">
+                                                        Calificación verificada de consulta completada.
+                                                    </p>
+                                                )}
                                             </div>
-                                            <div className="flex text-yellow-500">
-                                                {[...Array(5)].map((_, i) => (
-                                                    <Star key={i} className="w-3 h-3 fill-current" />
-                                                ))}
+                                        ))}
+                                    </div>
+
+                                    {reviewsData.totalPages > 1 && (
+                                        <div className="flex items-center justify-between pt-6 mt-6 border-t border-glass-border">
+                                            <span className="text-xs text-foreground/50 font-medium">
+                                                Página {reviewsData.pageNumber} de {reviewsData.totalPages}
+                                            </span>
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setReviewsPage((p) => Math.max(1, p - 1))}
+                                                    disabled={reviewsPage <= 1}
+                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-glass-border text-xs font-bold text-foreground/70 hover:border-primary/30 hover:text-primary disabled:opacity-40 cursor-pointer"
+                                                >
+                                                    <ChevronLeft className="w-3.5 h-3.5" />
+                                                    Anterior
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setReviewsPage((p) => Math.min(reviewsData.totalPages, p + 1))}
+                                                    disabled={reviewsPage >= reviewsData.totalPages}
+                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-glass-border text-xs font-bold text-foreground/70 hover:border-primary/30 hover:text-primary disabled:opacity-40 cursor-pointer"
+                                                >
+                                                    Siguiente
+                                                    <ChevronRight className="w-3.5 h-3.5" />
+                                                </button>
                                             </div>
                                         </div>
-                                        <p className="text-sm text-foreground/70 italic">
-                                            "Excelente profesional, me ayudó mucho a entender mis procesos y mejorar mi calidad de vida. Muy recomendado."
-                                        </p>
-                                    </div>
-                                ))}
-                            </div>
+                                    )}
+                                </>
+                            )}
                         </section>
                     </div>
 
