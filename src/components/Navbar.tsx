@@ -11,6 +11,7 @@ import { authService } from "@/services/auth.service";
 import { UserAvatar } from "./dashboard/UserAvatar";
 
 const navLinks = [
+    { name: "Match Ideal", href: "/match" },
     { name: "Especialistas", href: "/psychologists" },
     { name: "Cómo funciona", href: "/#how-it-works" },
     { name: "Testimonios", href: "/#testimonials" },
@@ -57,6 +58,9 @@ export const Navbar = () => {
                                 let href = link.href;
                                 if (link.name === "Especialistas" && isAuthenticated && userRole === "Patient") {
                                     href = "/dashboard/patient/psychologists";
+                                }
+                                if (link.name === "Match Ideal" && isAuthenticated && userRole === "Patient") {
+                                    href = "/dashboard/patient/match";
                                 }
                                 return (
                                     <Link
@@ -117,6 +121,9 @@ export const Navbar = () => {
                                 let href = link.href;
                                 if (link.name === "Especialistas" && isAuthenticated && userRole === "Patient") {
                                     href = "/dashboard/patient/psychologists";
+                                }
+                                if (link.name === "Match Ideal" && isAuthenticated && userRole === "Patient") {
+                                    href = "/dashboard/patient/match";
                                 }
                                 return (
                                     <Link

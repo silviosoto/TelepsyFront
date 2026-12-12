@@ -278,7 +278,7 @@ export default function PsychologistDetailsPage() {
                                                 <p className="font-bold text-foreground">{psychologist.experienceYears || 0} años</p>
                                             </div>
                                             <div className="p-4 bg-secondary/5 rounded-2xl border border-glass-border">
-                                                <span className="text-[10px] uppercase font-bold text-foreground/40">Número de Licencia</span>
+                                                <span className="text-[10px] uppercase font-bold text-foreground/40">Número de ReTHUS / Licencia</span>
                                                 <p className="font-bold text-foreground">{psychologist.licenseNumber || "N/A"}</p>
                                             </div>
                                             <div className="p-4 bg-secondary/5 rounded-2xl border border-glass-border">

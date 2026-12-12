@@ -14,12 +14,14 @@ import {
     Youtube,
     Music2,
     ExternalLink,
+    Mail,
+    Send,
 } from "lucide-react";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { WhatsAppIcon } from "@/components/dashboard/SupportWhatsAppButton";
 import { toast } from "sonner";
-import { adminService } from "@/services/admin.service";
+import { adminService, DEFAULT_EMAIL_SETTINGS, EmailSettings } from "@/services/admin.service";
 import {
     EMPTY_SOCIAL_LINKS,
     isSafeHttpUrl,
@@ -28,6 +30,9 @@ import {
 import { motion } from "framer-motion";
 
 type SocialFieldKey = keyof SocialLinks;
+type EmailFieldKey = keyof EmailSettings;
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const SOCIAL_FIELDS: {
     key: SocialFieldKey;
@@ -99,19 +104,25 @@ export default function AdminSettingsPage() {
     });
     const [socialLinks, setSocialLinks] = useState<SocialLinks>({ ...EMPTY_SOCIAL_LINKS });
     const [socialErrors, setSocialErrors] = useState<Partial<Record<SocialFieldKey, string>>>({});
+    const [emailSettings, setEmailSettings] = useState<EmailSettings>({ ...DEFAULT_EMAIL_SETTINGS });
+    const [emailErrors, setEmailErrors] = useState<Partial<Record<EmailFieldKey, string>>>({});
+    const [testRecipientEmail, setTestRecipientEmail] = useState("");
     const [isLoading, setIsLoading] = useState(true);
     const [isSavingCommission, setIsSavingCommission] = useState(false);
     const [isSavingDiscounts, setIsSavingDiscounts] = useState(false);
     const [isSavingSocialLinks, setIsSavingSocialLinks] = useState(false);
+    const [isSavingEmailSettings, setIsSavingEmailSettings] = useState(false);
+    const [isSendingTestEmail, setIsSendingTestEmail] = useState(false);
 
     useEffect(() => {
         const fetchSettings = async () => {
             setIsLoading(true);
             try {
-                const [commissionData, discountData, socialData] = await Promise.all([
+                const [commissionData, discountData, socialData, emailData] = await Promise.all([
                     adminService.getCommissionRate().catch(() => ({ rate: 30 })),
                     adminService.getPackageDiscounts().catch(() => ({ discount4Sessions: 5, discount8Sessions: 8, discount12Sessions: 12 })),
-                    adminService.getSocialLinks().catch(() => ({ ...EMPTY_SOCIAL_LINKS }))
+                    adminService.getSocialLinks().catch(() => ({ ...EMPTY_SOCIAL_LINKS })),
+                    adminService.getEmailSettings().catch(() => ({ ...DEFAULT_EMAIL_SETTINGS }))
                 ]);
 
                 if (commissionData && typeof commissionData.rate === 'number') {
@@ -126,6 +137,9 @@ export default function AdminSettingsPage() {
                 }
                 if (socialData) {
                     setSocialLinks(socialData);
+                }
+                if (emailData) {
+                    setEmailSettings(emailData);
                 }
             } catch (error) {
                 console.error("Error fetching settings:", error);
@@ -229,6 +243,95 @@ export default function AdminSettingsPage() {
         }
     };
 
+    const handleEmailFieldChange = (field: EmailFieldKey, value: string) => {
+        setEmailSettings((prev) => ({ ...prev, [field]: value }));
+        if (emailErrors[field]) {
+            setEmailErrors((prev) => {
+                const next = { ...prev };
+                delete next[field];
+                return next;
+            });
+        }
+    };
+
+    const validateEmailSettings = (): boolean => {
+        const nextErrors: Partial<Record<EmailFieldKey, string>> = {};
+        const fromName = emailSettings.fromName.trim();
+        const fromEmail = emailSettings.fromEmail.trim();
+        const replyToEmail = emailSettings.replyToEmail.trim();
+        const supportEmail = emailSettings.supportEmail.trim();
+
+        if (!fromName) {
+            nextErrors.fromName = "El nombre del remitente es obligatorio.";
+        } else if (fromName.length > 100) {
+            nextErrors.fromName = "El nombre no puede superar los 100 caracteres.";
+        } else if (/[\r\n<>]/.test(fromName)) {
+            nextErrors.fromName = "El nombre contiene caracteres no permitidos.";
+        }
+
+        if (!fromEmail) {
+            nextErrors.fromEmail = "El correo remitente es obligatorio.";
+        } else if (!EMAIL_REGEX.test(fromEmail)) {
+            nextErrors.fromEmail = "Ingresa un correo electrónico válido.";
+        }
+
+        if (replyToEmail && !EMAIL_REGEX.test(replyToEmail)) {
+            nextErrors.replyToEmail = "Ingresa un correo de respuesta válido.";
+        }
+
+        if (supportEmail && !EMAIL_REGEX.test(supportEmail)) {
+            nextErrors.supportEmail = "Ingresa un correo de soporte válido.";
+        }
+
+        setEmailErrors(nextErrors);
+        return Object.keys(nextErrors).length === 0;
+    };
+
+    const handleSaveEmailSettings = async () => {
+        if (!validateEmailSettings()) {
+            toast.error("Revisa los campos de correo electrónico antes de guardar.");
+            return;
+        }
+
+        setIsSavingEmailSettings(true);
+        try {
+            const updated = await adminService.updateEmailSettings({
+                fromName: emailSettings.fromName.trim(),
+                fromEmail: emailSettings.fromEmail.trim(),
+                replyToEmail: emailSettings.replyToEmail.trim(),
+                supportEmail: emailSettings.supportEmail.trim(),
+            });
+            setEmailSettings(updated);
+            toast.success("Configuración de correo electrónico actualizada exitosamente.");
+        } catch (error: unknown) {
+            console.error(error);
+            const message = error instanceof Error ? error.message : "Error al actualizar la configuración de correo.";
+            toast.error(message);
+        } finally {
+            setIsSavingEmailSettings(false);
+        }
+    };
+
+    const handleSendTestEmail = async () => {
+        const recipient = testRecipientEmail.trim();
+        if (!recipient || !EMAIL_REGEX.test(recipient)) {
+            toast.error("Ingresa un correo destinatario válido para la prueba.");
+            return;
+        }
+
+        setIsSendingTestEmail(true);
+        try {
+            const result = await adminService.sendTestEmail(recipient);
+            toast.success(result.message || `Correo de prueba enviado a ${recipient}.`);
+        } catch (error: unknown) {
+            console.error(error);
+            const message = error instanceof Error ? error.message : "No se pudo enviar el correo de prueba.";
+            toast.error(message);
+        } finally {
+            setIsSendingTestEmail(false);
+        }
+    };
+
     if (isLoading) {
         return (
             <div className="flex justify-center items-center h-64">
@@ -242,7 +345,7 @@ export default function AdminSettingsPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-glass-border pb-6">
                 <div>
                     <h1 className="text-3xl font-bold text-foreground mb-1">Configuración del Sistema</h1>
-                    <p className="text-foreground/60">Gestiona las comisiones, descuentos de paquetes, canal de soporte por WhatsApp y redes sociales.</p>
+                    <p className="text-foreground/60">Gestiona las comisiones, descuentos de paquetes, correo transaccional, soporte por WhatsApp y redes sociales.</p>
                 </div>
             </div>
 
@@ -443,6 +546,146 @@ export default function AdminSettingsPage() {
                             )}
                             Guardar WhatsApp y Redes Sociales
                         </Button>
+                    </div>
+                </motion.div>
+
+                <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.25 }}
+                    className="bg-white p-6 rounded-3xl border border-glass-border shadow-sm space-y-6 md:col-span-2"
+                >
+                    <div className="flex items-center gap-3 border-b border-glass-border pb-4">
+                        <div className="p-2.5 bg-indigo-50 rounded-xl text-primary">
+                            <Mail className="w-5 h-5" />
+                        </div>
+                        <div>
+                            <h2 className="text-xl font-bold text-foreground">Correo Electrónico Transaccional (Salumia)</h2>
+                            <p className="text-xs text-foreground/60">
+                                Parametriza el remitente, correo de respuesta y contacto de soporte usados en los correos de bienvenida, citas y recuperación de contraseña.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="text-xs text-indigo-900">
+                            <span className="font-bold uppercase tracking-wider text-indigo-600 block mb-0.5">Vista previa en bandeja de entrada</span>
+                            <span className="font-semibold">
+                                {emailSettings.fromName.trim() || "Salumia"}
+                            </span>{" "}
+                            <span className="text-indigo-700/80">
+                                &lt;{emailSettings.fromEmail.trim() || "notificaciones@salumiaapp.com"}&gt;
+                            </span>
+                        </div>
+                        <span className="text-[11px] font-medium text-indigo-700/80">
+                            El dominio remitente debe estar verificado en Resend.
+                        </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <label htmlFor="email-from-name" className="text-sm font-semibold text-foreground/80">
+                                Nombre del remitente
+                            </label>
+                            <Input
+                                id="email-from-name"
+                                type="text"
+                                placeholder="Salumia"
+                                value={emailSettings.fromName}
+                                onChange={(e) => handleEmailFieldChange("fromName", e.target.value)}
+                                error={emailErrors.fromName}
+                                className="w-full"
+                            />
+                            <p className="text-xs text-foreground/50">Nombre visible que acompaña la dirección de envío.</p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label htmlFor="email-from-address" className="text-sm font-semibold text-foreground/80">
+                                Correo remitente (From)
+                            </label>
+                            <Input
+                                id="email-from-address"
+                                type="email"
+                                placeholder="notificaciones@salumiaapp.com"
+                                value={emailSettings.fromEmail}
+                                onChange={(e) => handleEmailFieldChange("fromEmail", e.target.value)}
+                                error={emailErrors.fromEmail}
+                                className="w-full"
+                            />
+                            <p className="text-xs text-foreground/50">Dirección oficial con la que Resend envía los correos.</p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label htmlFor="email-reply-to" className="text-sm font-semibold text-foreground/80">
+                                Correo de respuesta (Reply-To) <span className="text-foreground/40 font-normal">(opcional)</span>
+                            </label>
+                            <Input
+                                id="email-reply-to"
+                                type="email"
+                                placeholder="soporte@salumiaapp.com"
+                                value={emailSettings.replyToEmail}
+                                onChange={(e) => handleEmailFieldChange("replyToEmail", e.target.value)}
+                                error={emailErrors.replyToEmail}
+                                className="w-full"
+                            />
+                            <p className="text-xs text-foreground/50">Dirección que recibe las respuestas si un usuario contesta el correo.</p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label htmlFor="email-support" className="text-sm font-semibold text-foreground/80">
+                                Correo de soporte en pie de página <span className="text-foreground/40 font-normal">(opcional)</span>
+                            </label>
+                            <Input
+                                id="email-support"
+                                type="email"
+                                placeholder="soporte@salumiaapp.com"
+                                value={emailSettings.supportEmail}
+                                onChange={(e) => handleEmailFieldChange("supportEmail", e.target.value)}
+                                error={emailErrors.supportEmail}
+                                className="w-full"
+                            />
+                            <p className="text-xs text-foreground/50">Se muestra en el pie de página de todos los correos de Salumia.</p>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-2 border-t border-glass-border">
+                        <Button
+                            onClick={handleSaveEmailSettings}
+                            disabled={isSavingEmailSettings}
+                            className="w-full lg:w-auto lg:px-10 py-6 rounded-2xl font-bold shadow-lg shadow-primary/20 hover:shadow-primary/30"
+                        >
+                            {isSavingEmailSettings ? (
+                                <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                            ) : (
+                                <Save className="w-5 h-5 mr-2" />
+                            )}
+                            Guardar Configuración de Correo
+                        </Button>
+
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
+                            <Input
+                                id="email-test-recipient"
+                                type="email"
+                                placeholder="tu-correo@ejemplo.com"
+                                value={testRecipientEmail}
+                                onChange={(e) => setTestRecipientEmail(e.target.value)}
+                                className="w-full sm:w-64"
+                            />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={handleSendTestEmail}
+                                disabled={isSendingTestEmail}
+                                className="px-5 py-3 rounded-2xl font-semibold whitespace-nowrap"
+                            >
+                                {isSendingTestEmail ? (
+                                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                                ) : (
+                                    <Send className="w-4 h-4 mr-2" />
+                                )}
+                                Enviar correo de prueba
+                            </Button>
+                        </div>
                     </div>
                 </motion.div>
             </div>

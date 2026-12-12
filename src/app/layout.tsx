@@ -14,6 +14,8 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://salumiaapp.com").replace(/\/$/, "");
+
 export const metadata: Metadata = {
   title: {
     default: "Salumia | Conectamos tu bienestar mental",
@@ -29,14 +31,14 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
-  metadataBase: new URL("https://salumia.com.co"),
+  metadataBase: new URL(siteUrl),
   alternates: {
     canonical: "/",
   },
   openGraph: {
     title: "Salumia | Tu bienestar mental a un clic",
     description: "Encuentra al psicólogo ideal para ti. Sesiones seguras, profesionales y desde la comodidad de tu hogar en Colombia.",
-    url: "https://salumia.com.co",
+    url: siteUrl,
     siteName: "Salumia",
     locale: "es_CO",
     type: "website",

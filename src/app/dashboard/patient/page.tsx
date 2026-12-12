@@ -4,14 +4,21 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { appointmentService } from "@/services/appointment.service";
+import { authService } from "@/services/auth.service";
 import { toast } from "sonner";
 import { Package, CalendarCheck2 } from "lucide-react";
 
 export default function PatientDashboard() {
     const [packages, setPackages] = useState<any[]>([]);
     const [isLoadingPackages, setIsLoadingPackages] = useState(true);
+    const [firstName, setFirstName] = useState<string>("");
 
     useEffect(() => {
+        const user = authService.getUser();
+        if (user?.firstName) {
+            setFirstName(user.firstName);
+        }
+
         const fetchPackages = async () => {
             try {
                 const data = await appointmentService.getMyPackages();
@@ -30,7 +37,9 @@ export default function PatientDashboard() {
         <div className="space-y-8">
             <header className="flex justify-between items-center">
                 <div>
-                    <h1 className="text-3xl font-bold text-foreground">Hola, Paciente</h1>
+                    <h1 className="text-3xl font-bold text-foreground">
+                        Hola, {firstName || "Paciente"}
+                    </h1>
                     <p className="text-foreground/60">¿Cómo te sientes hoy?</p>
                 </div>
             </header>

@@ -106,9 +106,21 @@ export function ListingContent({ isDashboard = false }: { isDashboard?: boolean 
                         <h1 className="text-3xl md:text-5xl font-bold text-foreground mb-4">
                             Encuentra a tu especialista ideal
                         </h1>
-                        <p className="text-lg text-foreground/70">
+                        <p className="text-lg text-foreground/70 mb-6">
                             Explora perfiles verificados y agenda tu cita en minutos.
                         </p>
+                        <div className="inline-flex flex-col sm:flex-row items-center gap-3 px-5 py-3 rounded-2xl bg-gradient-to-r from-primary/10 via-sky-500/10 to-teal-500/10 border border-primary/20">
+                            <div className="flex items-center gap-2 text-sm text-foreground/85 font-medium">
+                                <Sparkles className="w-4 h-4 text-primary shrink-0" />
+                                <span>¿No sabes a quién elegir? Responde 3 preguntas rápidas</span>
+                            </div>
+                            <Link href={isDashboard ? "/dashboard/patient/match" : "/match"}>
+                                <Button size="sm" className="gap-1.5 whitespace-nowrap">
+                                    Hacer Match Ideal
+                                    <ArrowRight className="w-4 h-4" />
+                                </Button>
+                            </Link>
+                        </div>
                     </motion.div>
 
                     <div className="bg-white p-4 rounded-2xl shadow-xl shadow-primary/5 border border-glass-border flex flex-col md:flex-row gap-4 items-center">

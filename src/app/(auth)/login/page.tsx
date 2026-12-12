@@ -7,8 +7,10 @@ import { MoveRight, Lock, Mail, AlertTriangle } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
+import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
 import { useRouter } from "next/navigation";
 import { API_CONFIG } from "@/config";
+import { AuthResponse, authService } from "@/services/auth.service";
 
 
 export default function LoginPage() {
@@ -35,31 +37,19 @@ export default function LoginPage() {
                 throw new Error(data.message || 'Error al iniciar sesión');
             }
 
-            localStorage.setItem('token', data.token);
-
-            // Save user info for ID resolution in dashboards
-            const user = {
-                id: data.userId,
-                email: data.email,
-                role: data.role,
-                firstName: data.firstName,
-                lastName: data.lastName
-            };
-            localStorage.setItem('user', JSON.stringify(user));
-
-            if (data.role === "Admin") {
-                router.push("/dashboard/admin");
-            } else if (data.role === "Psychologist" || email.includes("psych")) {
-                router.push("/dashboard/psychologist");
-            } else {
-                router.push("/dashboard/patient");
-            }
+            handleAuthSuccess(data);
 
         } catch (err: any) {
             setError(err.message);
         } finally {
             setIsLoading(false);
         }
+    };
+
+    const handleAuthSuccess = (data: AuthResponse) => {
+        setError("");
+        authService.persistSession(data);
+        router.push(authService.getDashboardRoute(data.role, data.email || email, data.requiresProfileCompletion));
     };
 
     return (
@@ -136,6 +126,24 @@ export default function LoginPage() {
                             )}
                         </Button>
                     </form>
+
+                    <div className="space-y-4">
+                        <div className="relative">
+                            <div className="absolute inset-0 flex items-center">
+                                <div className="w-full border-t border-glass-border" />
+                            </div>
+                            <div className="relative flex justify-center text-xs uppercase">
+                                <span className="bg-background px-3 text-foreground/50">o continúa con</span>
+                            </div>
+                        </div>
+
+                        <SocialAuthButtons
+                            mode="login"
+                            disabled={isLoading}
+                            onSuccess={handleAuthSuccess}
+                            onError={(message) => setError(message)}
+                        />
+                    </div>
 
                     <div className="pt-6 border-t border-glass-border text-center">
                         <p className="text-sm text-foreground/60">

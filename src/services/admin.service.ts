@@ -2,6 +2,29 @@ import { API_CONFIG } from "@/config";
 import { fetchClient } from "@/lib/api-client";
 import { normalizeSocialLinks, notifySocialLinksUpdated, SocialLinks } from "@/services/settings.service";
 
+export interface EmailSettings {
+    fromName: string;
+    fromEmail: string;
+    replyToEmail: string;
+    supportEmail: string;
+}
+
+export const DEFAULT_EMAIL_SETTINGS: EmailSettings = {
+    fromName: "Salumia",
+    fromEmail: "",
+    replyToEmail: "",
+    supportEmail: "",
+};
+
+function normalizeEmailSettings(raw?: Partial<EmailSettings> | null): EmailSettings {
+    return {
+        fromName: raw?.fromName?.trim() || "Salumia",
+        fromEmail: raw?.fromEmail?.trim() || "",
+        replyToEmail: raw?.replyToEmail?.trim() || "",
+        supportEmail: raw?.supportEmail?.trim() || "",
+    };
+}
+
 export const adminService = {
     async getPatients(page: number, pageSize: number, search?: string, date?: string) {
         const queryParams = new URLSearchParams({
@@ -177,5 +200,26 @@ export const adminService = {
         const normalized = normalizeSocialLinks(updated ?? data);
         notifySocialLinksUpdated(normalized);
         return normalized;
+    },
+
+    async getEmailSettings(): Promise<EmailSettings> {
+        const data = await fetchClient<EmailSettings>(`/Admin/email-settings`);
+        return normalizeEmailSettings(data);
+    },
+
+    async updateEmailSettings(data: EmailSettings): Promise<EmailSettings> {
+        const updated = await fetchClient<EmailSettings>(`/Admin/email-settings`, {
+            method: 'PUT',
+            body: JSON.stringify(data)
+        });
+        return normalizeEmailSettings(updated ?? data);
+    },
+
+    async sendTestEmail(recipientEmail: string): Promise<{ message: string }> {
+        const response = await fetchClient<{ message: string }>(`/Admin/email-settings/test`, {
+            method: 'POST',
+            body: JSON.stringify({ recipientEmail })
+        });
+        return response ?? { message: `Correo de prueba enviado a ${recipientEmail}.` };
     }
 };

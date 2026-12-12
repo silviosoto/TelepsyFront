@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { User, Calendar, CreditCard, Home, LogOut, Settings, Menu, X } from "lucide-react";
+import { User, Calendar, CreditCard, Home, LogOut, Settings, Menu, X, Sparkles } from "lucide-react";
 import { authService } from "@/services/auth.service";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/Button";
@@ -12,6 +12,7 @@ import { SupportWhatsAppButton } from "@/components/dashboard/SupportWhatsAppBut
 
 const menuItems = [
     { label: "Inicio", href: "/dashboard/patient", icon: Home },
+    { label: "Encontrar mi Match", href: "/dashboard/patient/match", icon: Sparkles },
     { label: "Mis Citas", href: "/dashboard/patient/appointments", icon: Calendar },
     { label: "Especialistas", href: "/dashboard/patient/psychologists", icon: User },
     { label: "Historial de Pagos", href: "/dashboard/patient/payments", icon: CreditCard },
@@ -30,6 +31,12 @@ export default function PatientDashboardLayout({
     useEffect(() => {
         if (!authService.isAuthenticated()) {
             router.replace('/login');
+            return;
+        }
+
+        const currentUser = authService.getUser();
+        if (currentUser?.role === 'Patient' && currentUser?.requiresProfileCompletion) {
+            router.replace('/complete-profile');
         }
     }, [router]);
 

@@ -2,7 +2,7 @@ import { MetadataRoute } from 'next'
 import { psychologistService } from '@/services/psychologist.service'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = 'https://salumia.com.co'
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://salumiaapp.com').replace(/\/$/, '')
 
   // Fetch all psychologists to include in sitemap
   let psychologists: any[] = []
