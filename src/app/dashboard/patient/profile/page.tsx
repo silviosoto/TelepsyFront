@@ -5,6 +5,7 @@ import { useForm, SubmitHandler } from "react-hook-form";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { patientService } from "@/services/patient.service";
+import { authService } from "@/services/auth.service";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { User, Calendar, MapPin, Heart, ShieldCheck, Loader2 } from "lucide-react";
@@ -15,6 +16,8 @@ interface ProfileFormConnect {
     lastName: string;
     dateOfBirth: string;
     gender: string;
+    documentType: string;
+    documentNumber: string;
     city: string;
     hobbies: string;
 }
@@ -35,12 +38,14 @@ export default function PatientProfilePage() {
                 if (data) {
                     setValue('firstName', data.firstName);
                     setValue('lastName', data.lastName);
-                    // Format date for input: YYYY-MM-DD
-                    if (data.dateOfBirth) {
+                    // Format date for input: YYYY-MM-DD (ignore default 0001-01-01)
+                    if (data.dateOfBirth && Number(String(data.dateOfBirth).slice(0, 4)) > 1900) {
                         setValue('dateOfBirth', data.dateOfBirth.split('T')[0]);
                     }
-                    setValue('gender', data.gender || "");
-                    setValue('city', data.city || "");
+                    setValue('gender', data.gender && data.gender !== "No especificado" ? data.gender : "");
+                    setValue('documentType', data.documentType || "");
+                    setValue('documentNumber', data.documentNumber || "");
+                    setValue('city', data.city && data.city !== "Sin ciudad" ? data.city : "");
                     setValue('hobbies', data.hobbies || "");
                 }
             } catch (error) {
@@ -58,6 +63,11 @@ export default function PatientProfilePage() {
         setIsSaving(true);
         try {
             await patientService.updateProfile(data);
+            authService.updateStoredUser({
+                firstName: data.firstName,
+                lastName: data.lastName,
+                requiresProfileCompletion: false,
+            });
             toast.success("¡Perfil actualizado con éxito!", {
                 description: "Tus cambios han sido guardados correctamente."
             });
@@ -146,6 +156,33 @@ export default function PatientProfilePage() {
                                         type="date"
                                         className="rounded-2xl h-14 bg-secondary/5 border-transparent focus:bg-white focus:border-primary/20 transition-all"
                                         {...register("dateOfBirth")}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="block text-sm font-bold text-foreground/60 mb-2 ml-1">Tipo de Documento</label>
+                                    <select
+                                        {...register("documentType", { required: "El tipo de documento es obligatorio" })}
+                                        className="w-full h-14 rounded-2xl border-transparent bg-secondary/5 px-4 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 focus:bg-white focus:border-primary/20 transition-all shadow-sm"
+                                    >
+                                        <option value="">Selecciona...</option>
+                                        <option value="CC">CC – Cédula de Ciudadanía</option>
+                                        <option value="TI">TI – Tarjeta de Identidad</option>
+                                        <option value="CE">CE – Cédula de Extranjería</option>
+                                        <option value="NIT">NIT – Número de Identificación Tributaria</option>
+                                        <option value="RC">RC – Registro Civil</option>
+                                    </select>
+                                    {errors.documentType && <p className="text-xs text-red-500 mt-1 ml-1">{errors.documentType.message}</p>}
+                                </div>
+                            </div>
+
+                            <div className="grid md:grid-cols-2 gap-8">
+                                <div className="space-y-2">
+                                    <Input
+                                        label="Número de Documento"
+                                        placeholder="Tu número de identificación"
+                                        className="rounded-2xl h-14 bg-secondary/5 border-transparent focus:bg-white focus:border-primary/20 transition-all"
+                                        {...register("documentNumber", { required: "El número de documento es obligatorio" })}
+                                        error={errors.documentNumber?.message}
                                     />
                                 </div>
                                 <div className="space-y-2">

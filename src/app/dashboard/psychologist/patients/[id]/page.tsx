@@ -156,10 +156,10 @@ export default function PatientProfileDetailPage() {
                         <MessageSquare className="w-5 h-5" /> Enviar Mensaje
                     </Button>
                     <Button
-                        onClick={() => router.push(`/dashboard/psychologist/patients/${params.id}/notes`)}
+                        onClick={() => router.push(`/dashboard/psychologist/patients/${params.id}/history?tab=atenciones`)}
                         variant="outline"
                         className="w-full rounded-2xl h-14 font-bold gap-2 border-primary/20 text-primary hover:bg-primary/5">
-                        <FileText className="w-5 h-5" /> Notas de Sesión
+                        <FileText className="w-5 h-5" /> Registros de Atención por Servicio
                     </Button>
                     <Button
                         onClick={() => router.push(`/dashboard/psychologist/patients/${params.id}/history`)}

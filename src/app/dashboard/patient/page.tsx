@@ -4,14 +4,21 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { appointmentService } from "@/services/appointment.service";
+import { authService } from "@/services/auth.service";
 import { toast } from "sonner";
 import { Package, CalendarCheck2 } from "lucide-react";
 
 export default function PatientDashboard() {
     const [packages, setPackages] = useState<any[]>([]);
     const [isLoadingPackages, setIsLoadingPackages] = useState(true);
+    const [firstName, setFirstName] = useState<string>("");
 
     useEffect(() => {
+        const user = authService.getUser();
+        if (user?.firstName) {
+            setFirstName(user.firstName);
+        }
+
         const fetchPackages = async () => {
             try {
                 const data = await appointmentService.getMyPackages();
@@ -30,7 +37,9 @@ export default function PatientDashboard() {
         <div className="space-y-8">
             <header className="flex justify-between items-center">
                 <div>
-                    <h1 className="text-3xl font-bold text-foreground">Hola, Paciente</h1>
+                    <h1 className="text-3xl font-bold text-foreground">
+                        Hola, {firstName || "Paciente"}
+                    </h1>
                     <p className="text-foreground/60">¿Cómo te sientes hoy?</p>
                 </div>
             </header>
@@ -42,7 +51,7 @@ export default function PatientDashboard() {
                         <h3 className="text-lg font-bold text-foreground mb-2">Próxima Sesión</h3>
                         <p className="text-sm text-foreground/60">Aún no tienes citas agendadas.</p>
                     </div>
-                    <Link href="/psychologists" className="mt-4 text-primary text-sm font-medium hover:underline">
+                    <Link href="/dashboard/patient/psychologists" className="mt-4 text-primary text-sm font-medium hover:underline">
                         Buscar especialista &rarr;
                     </Link>
                 </div>
@@ -75,7 +84,7 @@ export default function PatientDashboard() {
                 ) : packages.length === 0 ? (
                     <div className="bg-white border border-glass-border rounded-xl p-6 text-center">
                         <p className="text-foreground/60 text-sm mb-4">No tienes paquetes de sesiones activos.</p>
-                        <Link href="/psychologists">
+                        <Link href="/dashboard/patient/psychologists">
                             <Button size="sm">Explorar Especialistas</Button>
                         </Link>
                     </div>
@@ -112,7 +121,7 @@ export default function PatientDashboard() {
                                         </div>
                                     </div>
 
-                                    <Link href={`/psychologists/${pkg.psychologistId}`} className="mt-2 text-primary hover:underline text-sm font-bold flex items-center gap-1 group w-max">
+                                    <Link href={`/dashboard/patient/psychologists/${pkg.psychologistId}`} className="mt-2 text-primary hover:underline text-sm font-bold flex items-center gap-1 group w-max">
                                         <CalendarCheck2 className="w-4 h-4 group-hover:scale-110 transition-transform" />
                                         Agendar Siguiente Sesión
                                     </Link>
@@ -123,26 +132,7 @@ export default function PatientDashboard() {
                 )}
             </section>
 
-            {/* Recent Activity / Recommendations */}
-            <section className="pt-4 border-t border-glass-border">
-                <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-xl font-bold text-foreground">Recomendados para ti</h2>
-                    <Link href="/psychologists" className="text-sm text-primary hover:underline">Ver todos</Link>
-                </div>
 
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <div className="bg-white border border-glass-border rounded-xl p-4 flex gap-4 items-center">
-                        <div className="w-12 h-12 bg-secondary/20 rounded-full flex items-center justify-center text-secondary font-bold">
-                            AP
-                        </div>
-                        <div>
-                            <h4 className="font-bold text-foreground">Ana Pérez</h4>
-                            <p className="text-xs text-foreground/60">Psicología Clínica</p>
-                        </div>
-                        <Button size="sm" variant="ghost" className="ml-auto">Ver</Button>
-                    </div>
-                </div>
-            </section>
         </div>
     );
 }

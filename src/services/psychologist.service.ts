@@ -8,9 +8,12 @@ export interface PsychologistUI {
     specialization: string;
     city: string;
     gender: string;
+    documentType: string;
+    documentNumber: string;
     experience: number;
     price: number;
     rating: string;
+    averageRating: number;
     reviews: number;
     available: boolean;
     tags: string[];
@@ -29,6 +32,7 @@ export interface PsychologistProfileUI extends PsychologistUI {
     phone: string; // From person
     state: string; // From person (Department)
     licenseNumber: string;
+    paymentAccount?: string;
 }
 
 export interface PatientListItemUI {
@@ -58,10 +62,13 @@ export const psychologistService = {
             specialization: psy.specialization,
             city: psy.person?.city || 'Online',
             gender: psy.person?.gender || 'N/A',
+            documentType: psy.person?.documentType || '',
+            documentNumber: psy.person?.documentNumber || '',
             experience: psy.experienceYears || 5,
             price: psy.sessionRate || 100000,
-            rating: (4.5).toFixed(1),
-            reviews: 42,
+            averageRating: Number(psy.averageRating ?? 0),
+            rating: Number(psy.reviewsCount ?? 0) > 0 ? Number(psy.averageRating ?? 0).toFixed(1) : 'Nuevo',
+            reviews: Number(psy.reviewsCount ?? 0),
             available: true,
             tags: this.extractTags(psy),
             profilePicture: psy.profilePicturePath,
@@ -122,7 +129,8 @@ export const psychologistService = {
             email: psy.person?.user?.email || psy.person?.email || '',
             phone: psy.person?.phoneNumber || '',
             state: psy.person?.state || '',
-            licenseNumber: psy.licenseNumber || ''
+            licenseNumber: psy.licenseNumber || '',
+            paymentAccount: psy.paymentAccount || ''
         };
     },
 

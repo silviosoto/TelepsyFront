@@ -4,12 +4,16 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { Star, MapPin, Calendar, Clock, Award, BookOpen, MessageCircle, CheckCircle, Shield, ArrowLeft, ChevronDown, Check, Package } from "lucide-react";
+import { Star, MapPin, Calendar, Clock, Award, BookOpen, MessageCircle, MessageSquare, CheckCircle, Shield, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Check, Package } from "lucide-react";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/sections/Footer";
 import { Button } from "@/components/Button";
 import { psychologistService, PsychologistProfileUI } from "@/services/psychologist.service";
 import { appointmentService } from "@/services/appointment.service";
+import { PsychologistReviewsResponse, reviewService } from "@/services/review.service";
+import { parseApiDate } from "@/lib/utils";
 import { toast } from "sonner";
 
 interface ScheduleItem {
@@ -18,7 +22,7 @@ interface ScheduleItem {
     endTime: string;
 }
 
-export function ProfileContent() {
+export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean }) {
     const params = useParams();
     const router = useRouter();
     const id = Number(params.id);
@@ -36,6 +40,11 @@ export function ProfileContent() {
     const [isBooking, setIsBooking] = useState(false);
     const [packageSessions, setPackageSessions] = useState<number | null>(null);
     const [patientPackages, setPatientPackages] = useState<any[]>([]);
+    const [availableSlots, setAvailableSlots] = useState<any[]>([]);
+    const [reasonForConsultation, setReasonForConsultation] = useState("");
+    const [reviewsData, setReviewsData] = useState<PsychologistReviewsResponse | null>(null);
+    const [reviewsPage, setReviewsPage] = useState(1);
+    const [isLoadingReviews, setIsLoadingReviews] = useState(true);
 
     useEffect(() => {
         const fetchPatientPackages = async () => {
@@ -99,6 +108,32 @@ export function ProfileContent() {
     }, [id]);
 
     useEffect(() => {
+        if (!id) return;
+        let isActive = true;
+
+        const fetchReviews = async () => {
+            try {
+                setIsLoadingReviews(true);
+                const data = await reviewService.getPsychologistReviews(id, reviewsPage, 5);
+                if (isActive) {
+                    setReviewsData(data);
+                }
+            } catch (error) {
+                console.error("Failed to fetch psychologist reviews", error);
+            } finally {
+                if (isActive) {
+                    setIsLoadingReviews(false);
+                }
+            }
+        };
+
+        void fetchReviews();
+        return () => {
+            isActive = false;
+        };
+    }, [id, reviewsPage]);
+
+    useEffect(() => {
         const day = selectedDate.getDay();
         const currentDaySchedules = allSchedules.filter(s => s.dayOfWeek === day);
 
@@ -116,10 +151,27 @@ export function ProfileContent() {
 
         setDynamicTimeSlots(slots.sort());
         setSelectedTime(null);
-    }, [selectedDate, allSchedules]);
+
+        // Fetch available slots from backend to identify booked ones
+        const fetchAvailable = async () => {
+            try {
+                const dateStr = selectedDate.toLocaleDateString('en-CA'); // YYYY-MM-DD
+                const available = await appointmentService.getAvailableSlots(id, dateStr, 60);
+                setAvailableSlots(available);
+            } catch (e) {
+                console.error("Error fetching available slots", e);
+            }
+        };
+        fetchAvailable();
+    }, [selectedDate, allSchedules, id]);
 
     const handleBooking = async () => {
         if (!selectedService || !selectedTime) return;
+
+        if (!reasonForConsultation.trim()) {
+            toast.error("Por favor ingresa el motivo de tu consulta");
+            return;
+        }
 
         const token = localStorage.getItem("token");
         if (!token) {
@@ -138,7 +190,8 @@ export function ProfileContent() {
                 psychologistId: id,
                 therapyId: selectedService.therapyId,
                 scheduledTime: scheduledTime.toISOString(),
-                packageSessions: packageSessions
+                packageSessions: packageSessions,
+                reasonForConsultation: reasonForConsultation.trim()
             });
 
             if (result && result.appointmentId) {
@@ -178,19 +231,19 @@ export function ProfileContent() {
         );
     }
 
-    const availableDates = Array.from({ length: 5 }, (_, i) => {
+    const availableDates = Array.from({ length: 7 }, (_, i) => {
         const d = new Date();
-        d.setDate(d.getDate() + i + 1);
+        d.setDate(d.getDate() + i);
         return d;
     });
 
     const activePackageForSelectedService = patientPackages.find(p => p.therapyId === selectedService?.therapyId && p.psychologistId === id);
 
     return (
-        <main className="min-h-screen bg-background">
-            <Navbar />
+        <main className={isDashboard ? "min-h-0" : "min-h-screen bg-background"}>
+            {!isDashboard && <Navbar />}
 
-            <div className="pt-28 pb-12 px-4 md:px-8 max-w-7xl mx-auto">
+            <div className={isDashboard ? "pb-12 px-4 md:px-6" : "pt-28 pb-12 px-4 md:px-8 max-w-7xl mx-auto"}>
                 <button
                     onClick={() => router.back()}
                     className="flex items-center text-sm text-foreground/60 hover:text-primary mb-6 transition-colors"
@@ -244,10 +297,24 @@ export function ProfileContent() {
                                         <MapPin className="w-4 h-4" />
                                         {psychologist.city}
                                     </div>
-                                    <div className="flex items-center gap-1 text-yellow-500 font-bold" aria-label={`Puntuación de ${psychologist.rating}`}>
-                                        <Star className="w-4 h-4 fill-current" />
-                                        {psychologist.rating} <span className="text-foreground/40 font-normal">({psychologist.reviews} reseñas)</span>
-                                    </div>
+                                    {(() => {
+                                        const totalReviews = reviewsData?.totalCount ?? psychologist.reviews;
+                                        const avgRating = reviewsData ? reviewsData.averageRating : psychologist.averageRating;
+                                        return totalReviews > 0 ? (
+                                            <div className="flex items-center gap-1 text-yellow-500 font-bold" aria-label={`Puntuación de ${avgRating.toFixed(1)}`}>
+                                                <Star className="w-4 h-4 fill-current" />
+                                                {avgRating.toFixed(1)}{" "}
+                                                <span className="text-foreground/40 font-normal">
+                                                    ({totalReviews} {totalReviews === 1 ? "reseña" : "reseñas"})
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            <div className="flex items-center gap-1 text-foreground/45 font-medium">
+                                                <Star className="w-4 h-4" />
+                                                <span>Sin reseñas aún</span>
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
 
                                 <div className="flex flex-wrap gap-2">
@@ -306,33 +373,132 @@ export function ProfileContent() {
                         <section
                             className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-glass-border"
                         >
-                            <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
-                                <MessageCircle className="w-5 h-5 text-primary" />
-                                Opiniones de pacientes
-                            </h2>
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                                <h2 className="text-xl font-bold flex items-center gap-2">
+                                    <MessageCircle className="w-5 h-5 text-primary" />
+                                    Opiniones de pacientes
+                                </h2>
 
-                            <div className="space-y-6">
-                                {[1, 2].map((review) => (
-                                    <div key={review} className="border-b border-glass-border last:border-0 pb-6 last:pb-0">
-                                        <div className="flex justify-between items-start mb-2">
-                                            <div className="flex items-center gap-2">
-                                                <div className="w-8 h-8 rounded-full bg-secondary/20 flex items-center justify-center font-bold text-xs">
-                                                    P{review}
+                                {reviewsData && reviewsData.totalCount > 0 && (
+                                    <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 px-3.5 py-1.5 rounded-full">
+                                        <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+                                        <span className="font-bold text-sm text-foreground">
+                                            {reviewsData.averageRating.toFixed(1)}
+                                        </span>
+                                        <span className="text-xs text-foreground/60">
+                                            · {reviewsData.totalCount} {reviewsData.totalCount === 1 ? "opinión verificada" : "opiniones verificadas"}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+
+                            {isLoadingReviews ? (
+                                <div className="space-y-4">
+                                    {[1, 2].map((skeleton) => (
+                                        <div key={skeleton} className="h-24 rounded-2xl bg-secondary/10 animate-pulse" />
+                                    ))}
+                                </div>
+                            ) : !reviewsData || reviewsData.items.length === 0 ? (
+                                <div className="text-center py-10 px-4 rounded-2xl bg-secondary/5 border border-dashed border-glass-border">
+                                    <Star className="w-8 h-8 text-foreground/20 mx-auto mb-3" />
+                                    <p className="font-bold text-foreground/70 mb-1">
+                                        Aún no hay reseñas para este especialista
+                                    </p>
+                                    <p className="text-sm text-foreground/50 max-w-md mx-auto">
+                                        Las opiniones aparecerán aquí cuando los pacientes califiquen sus consultas completadas.
+                                    </p>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="space-y-6">
+                                        {reviewsData.items.map((review) => (
+                                            <div key={review.id} className="border-b border-glass-border last:border-0 pb-6 last:pb-0">
+                                                <div className="flex flex-wrap justify-between items-start gap-3 mb-2.5">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                                                            {review.authorInitials}
+                                                        </div>
+                                                        <div>
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="font-bold text-sm text-foreground">
+                                                                    {review.authorDisplayName}
+                                                                </span>
+                                                                {!review.isAnonymous && (
+                                                                    <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                                                                        Paciente verificado
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <div className="flex flex-wrap items-center gap-2 text-xs text-foreground/45 mt-0.5">
+                                                                <span>
+                                                                    {format(parseApiDate(review.createdAt), "dd 'de' MMM, yyyy", { locale: es })}
+                                                                </span>
+                                                                {review.therapyName && (
+                                                                    <>
+                                                                        <span>•</span>
+                                                                        <span>{review.therapyName}</span>
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="flex items-center gap-0.5 text-yellow-500" aria-label={`${review.rating} de 5 estrellas`}>
+                                                        {[1, 2, 3, 4, 5].map((star) => (
+                                                            <Star
+                                                                key={star}
+                                                                className={`w-3.5 h-3.5 ${
+                                                                    star <= review.rating
+                                                                        ? "fill-current"
+                                                                        : "text-foreground/15"
+                                                                }`}
+                                                            />
+                                                        ))}
+                                                    </div>
                                                 </div>
-                                                <span className="font-bold text-sm">Paciente Verificado</span>
+
+                                                {review.comment ? (
+                                                    <p className="text-sm text-foreground/75 leading-relaxed italic">
+                                                        &ldquo;{review.comment}&rdquo;
+                                                    </p>
+                                                ) : (
+                                                    <p className="text-xs text-foreground/45">
+                                                        Calificación verificada de consulta completada.
+                                                    </p>
+                                                )}
                                             </div>
-                                            <div className="flex text-yellow-500">
-                                                {[...Array(5)].map((_, i) => (
-                                                    <Star key={i} className="w-3 h-3 fill-current" />
-                                                ))}
+                                        ))}
+                                    </div>
+
+                                    {reviewsData.totalPages > 1 && (
+                                        <div className="flex items-center justify-between pt-6 mt-6 border-t border-glass-border">
+                                            <span className="text-xs text-foreground/50 font-medium">
+                                                Página {reviewsData.pageNumber} de {reviewsData.totalPages}
+                                            </span>
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setReviewsPage((p) => Math.max(1, p - 1))}
+                                                    disabled={reviewsPage <= 1}
+                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-glass-border text-xs font-bold text-foreground/70 hover:border-primary/30 hover:text-primary disabled:opacity-40 cursor-pointer"
+                                                >
+                                                    <ChevronLeft className="w-3.5 h-3.5" />
+                                                    Anterior
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setReviewsPage((p) => Math.min(reviewsData.totalPages, p + 1))}
+                                                    disabled={reviewsPage >= reviewsData.totalPages}
+                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-glass-border text-xs font-bold text-foreground/70 hover:border-primary/30 hover:text-primary disabled:opacity-40 cursor-pointer"
+                                                >
+                                                    Siguiente
+                                                    <ChevronRight className="w-3.5 h-3.5" />
+                                                </button>
                                             </div>
                                         </div>
-                                        <p className="text-sm text-foreground/70 italic">
-                                            "Excelente profesional, me ayudó mucho a entender mis procesos y mejorar mi calidad de vida. Muy recomendado."
-                                        </p>
-                                    </div>
-                                ))}
-                            </div>
+                                    )}
+                                </>
+                            )}
                         </section>
                     </div>
 
@@ -486,18 +652,44 @@ export function ProfileContent() {
                                             <Clock className="w-4 h-4 text-primary" /> Horarios disponibles
                                         </label>
                                         <div className="grid grid-cols-2 gap-2">
-                                            {dynamicTimeSlots.length > 0 ? dynamicTimeSlots.map((time) => (
-                                                <button
-                                                    key={time}
-                                                    onClick={() => setSelectedTime(time)}
-                                                    className={`py-2 px-3 rounded-lg text-sm font-medium transition-all ${selectedTime === time
-                                                        ? "bg-primary text-white shadow-md"
-                                                        : "bg-secondary/5 text-foreground/70 hover:bg-secondary/10"
-                                                        }`}
-                                                >
-                                                    {time}
-                                                </button>
-                                            )) : (
+                                            {dynamicTimeSlots.length > 0 ? dynamicTimeSlots.map((time) => {
+                                                const isToday = selectedDate.toDateString() === new Date().toDateString();
+                                                const slotHour = parseInt(time.split(':')[0]);
+                                                const currentHour = new Date().getHours();
+                                                const isPast = isToday && slotHour <= currentHour;
+
+                                                // Check if it's available in backend slots
+                                                // We compare hours carefully
+                                                const isAvailable = availableSlots.some(as => {
+                                                    const asDate = new Date(as.startTime);
+                                                    // Since backend returns UTC, we need to compare correctly.
+                                                    // But the backend GetAvailableSlotsAsync uses .ToUniversalTime() which might 
+                                                    // be based on server timezone. Let's assume for now they match local hours 
+                                                    // if both are in same timezone or if we use local getHours().
+                                                    const asTimeStr = `${asDate.getHours().toString().padStart(2, '0')}:00`;
+                                                    return asTimeStr === time;
+                                                });
+
+                                                const isBooked = !isAvailable && !isPast;
+
+                                                return (
+                                                    <button
+                                                        key={time}
+                                                        disabled={isPast || isBooked}
+                                                        onClick={() => setSelectedTime(time)}
+                                                        className={`py-2 px-3 rounded-lg text-sm font-medium transition-all ${selectedTime === time
+                                                            ? "bg-primary text-white shadow-md"
+                                                            : isPast
+                                                                ? "bg-secondary/5 text-foreground/20 cursor-not-allowed opacity-50"
+                                                                : isBooked
+                                                                    ? "bg-red-50 text-red-300 border border-red-100 cursor-not-allowed opacity-70"
+                                                                    : "bg-secondary/5 text-foreground/70 hover:bg-secondary/10"
+                                                            }`}
+                                                    >
+                                                        {isBooked ? "Ocupado" : time}
+                                                    </button>
+                                                );
+                                            }) : (
                                                 <div className="col-span-2 text-center py-4 bg-secondary/5 rounded-xl border border-glass-border">
                                                     <p className="text-xs font-bold text-foreground/40 italic">No hay horarios disponibles</p>
                                                 </div>
@@ -505,9 +697,32 @@ export function ProfileContent() {
                                         </div>
                                     </div>
 
+                                    <div>
+                                        <label className="block text-sm font-bold text-foreground mb-2 flex items-center justify-between">
+                                            <span className="flex items-center gap-2">
+                                                <MessageSquare className="w-4 h-4 text-primary" /> Motivo de consulta
+                                            </span>
+                                            <span className="text-[11px] font-semibold text-rose-500 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100">
+                                                Requerido
+                                            </span>
+                                        </label>
+                                        <textarea
+                                            rows={3}
+                                            value={reasonForConsultation}
+                                            onChange={(e) => setReasonForConsultation(e.target.value)}
+                                            placeholder="Describe brevemente el motivo de tu consulta (ej. ansiedad, estrés, dificultades emocionales o de pareja...)"
+                                            maxLength={500}
+                                            className="w-full px-3.5 py-2.5 rounded-xl border border-glass-border bg-white text-sm text-foreground placeholder:text-foreground/30 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none shadow-sm"
+                                        />
+                                        <div className="flex justify-between items-center mt-1 text-[11px] text-foreground/40 font-medium">
+                                            <span>Ayuda a tu especialista a preparar la sesión</span>
+                                            <span>{reasonForConsultation.length}/500</span>
+                                        </div>
+                                    </div>
+
                                     <Button
-                                        className="w-full h-12 text-lg font-bold rounded-xl mt-4"
-                                        disabled={!selectedTime || !selectedService || isBooking || !psychologist?.isVerified}
+                                        className="w-full h-12 text-lg font-bold rounded-xl mt-2"
+                                        disabled={!selectedTime || !selectedService || !reasonForConsultation.trim() || isBooking || !psychologist?.isVerified}
                                         onClick={handleBooking}
                                         isLoading={isBooking}
                                     >
@@ -526,7 +741,7 @@ export function ProfileContent() {
                 </div>
             </div >
 
-            <Footer />
+            {!isDashboard && <Footer />}
         </main >
     );
 }

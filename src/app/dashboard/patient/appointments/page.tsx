@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { format, isAfter, isBefore } from "date-fns";
+import { useRouter } from "next/navigation";
+import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
     Calendar,
@@ -21,6 +22,8 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { appointmentService } from "@/services/appointment.service";
 import { Button } from "@/components/Button";
+import { ReviewModal } from "@/components/reviews/ReviewModal";
+import { PublicReview } from "@/services/review.service";
 import { toast } from "sonner";
 import { parseApiDate } from "@/lib/utils";
 
@@ -34,9 +37,15 @@ interface Appointment {
     isPackage: boolean;
     sessionPackageId?: number;
     videoLink?: string;
+    reasonForConsultation?: string;
+    hasReview?: boolean;
+    reviewRating?: number | null;
+    reviewComment?: string | null;
+    reviewIsAnonymous?: boolean | null;
 }
 
 export default function AppointmentsPage() {
+    const router = useRouter();
     const [appointments, setAppointments] = useState<Appointment[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [filter, setFilter] = useState("all");
@@ -55,6 +64,10 @@ export default function AppointmentsPage() {
     const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
     const [isProcessing, setIsProcessing] = useState(false);
     const [isLoadingSlots, setIsLoadingSlots] = useState(false);
+
+    // Review Modal States
+    const [reviewAppointment, setReviewAppointment] = useState<Appointment | null>(null);
+    const [showReviewModal, setShowReviewModal] = useState(false);
 
     useEffect(() => {
         fetchAppointments();
@@ -145,29 +158,43 @@ export default function AppointmentsPage() {
         setShowModal(true);
     };
 
-    const maxRescheduleDate = selectedAppointment
-        ? new Date(new Date(selectedAppointment.scheduledTime).setMonth(new Date(selectedAppointment.scheduledTime).getMonth() + 1))
-        : new Date();
+    const openReviewModal = (app: Appointment) => {
+        setReviewAppointment(app);
+        setShowReviewModal(true);
+    };
 
-    const handleJoinCall = async (appointment: Appointment) => {
-        const scheduledDate = parseApiDate(appointment.scheduledTime);
-        const expirationTime = new Date(scheduledDate.getTime() + 60 * 60 * 1000);
+    const handleReviewSubmitted = (created: PublicReview) => {
+        setAppointments((prev) =>
+            prev.map((app) =>
+                app.id === created.appointmentId
+                    ? {
+                        ...app,
+                        hasReview: true,
+                        reviewRating: created.rating,
+                        reviewComment: created.comment ?? null,
+                        reviewIsAnonymous: created.isAnonymous,
+                    }
+                    : app
+            )
+        );
+    };
 
-        if (isAfter(new Date(), expirationTime)) {
-            toast.error("La sesión ha expirado. Solo puedes unirte hasta 60 minutos después de la hora programada.");
-            return;
+    const minDateStr = format(new Date(), "yyyy-MM-dd");
+
+    const maxRescheduleDate = (() => {
+        const now = new Date();
+        if (!selectedAppointment) {
+            return new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
         }
+        const appDate = parseApiDate(selectedAppointment.scheduledTime);
+        const baseDate = appDate > now ? appDate : now;
+        return new Date(baseDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+    })();
 
-        try {
-            const response: any = await appointmentService.joinAppointment(appointment.id);
-            if (response && response.link) {
-                window.open(response.link, '_blank');
-            } else {
-                toast.error("Link de reunión no disponible");
-            }
-        } catch (error) {
-            toast.error("No se pudo acceder a la sala de espera");
-        }
+    const maxDateStr = format(maxRescheduleDate, "yyyy-MM-dd");
+
+    const handleJoinCall = (appointment: Appointment) => {
+        router.push(`/session/${appointment.id}`);
     };
 
     const getStatusInfo = (status: number, date: string) => {
@@ -175,6 +202,8 @@ export default function AppointmentsPage() {
         const now = new Date();
 
         switch (status) {
+            case 0: // Pending
+                return { label: "Pendiente de pago", color: "bg-amber-500/10 text-amber-600", icon: AlertCircle };
             case 1: // Confirmed
                 return { label: "Confirmada", color: "bg-emerald-500/10 text-emerald-600", icon: CheckCircle2 };
             case 2: // Completed
@@ -182,7 +211,7 @@ export default function AppointmentsPage() {
             case 3: // Cancelled
                 return { label: "Cancelada", color: "bg-rose-500/10 text-rose-600", icon: XCircle };
             default:
-                return { label: "Confirmada", color: "bg-emerald-500/10 text-emerald-600", icon: CheckCircle2 };
+                return { label: "Pendiente", color: "bg-amber-500/10 text-amber-600", icon: AlertCircle };
         }
     };
 
@@ -270,14 +299,11 @@ export default function AppointmentsPage() {
                     <div className="grid gap-4">
                         <AnimatePresence mode="popLayout">
                             {filteredAppointments.map((app, index) => {
-                                const status = getStatusInfo(app.status, app.scheduledTime);
+                                const statusInfo = getStatusInfo(app.status, app.scheduledTime);
                                 const isUpcoming = app.status === 1 || app.status === 0;
 
                                 const dateObj = parseApiDate(app.scheduledTime);
-                                const now = new Date();
-                                const expirationTime = new Date(dateObj.getTime() + 60 * 60 * 1000);
-                                const isExpired = isAfter(now, expirationTime);
-                                const canJoin = !!app.videoLink && !isExpired && app.status === 1;
+                                const canJoin = app.status === 1;
 
                                 return (
                                     <motion.div
@@ -303,9 +329,9 @@ export default function AppointmentsPage() {
                                             {/* Main Info */}
                                             <div className="flex-1 space-y-2">
                                                 <div className="flex items-center gap-3">
-                                                    <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter ${status.color}`}>
-                                                        <status.icon className="w-3 h-3" />
-                                                        {status.label}
+                                                    <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter ${statusInfo.color}`}>
+                                                        <statusInfo.icon className="w-3 h-3" />
+                                                        {statusInfo.label}
                                                     </div>
                                                     <span className="text-xs text-foreground/20 font-bold">•</span>
                                                     <div className="flex items-center gap-1.5 text-foreground/40 text-xs font-bold">
@@ -337,37 +363,77 @@ export default function AppointmentsPage() {
                                                         {app.therapyName}
                                                     </div>
                                                 </div>
+
+                                                {app.reasonForConsultation && (
+                                                    <div className="mt-2 text-xs bg-secondary/5 border border-glass-border rounded-xl px-3 py-2 text-foreground/70 max-w-lg">
+                                                        <span className="font-bold text-foreground block mb-0.5">Motivo de consulta:</span>
+                                                        <p className="italic text-foreground/60">{app.reasonForConsultation}</p>
+                                                    </div>
+                                                )}
                                             </div>
 
                                             {/* Actions */}
                                             <div className="flex items-center gap-3 justify-end pt-4 md:pt-0 border-t md:border-t-0 md:border-l border-glass-border md:pl-8 min-w-[200px]">
                                                 {isUpcoming ? (
                                                     <>
-                                                        <button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                openActionModal(app);
-                                                            }}
-                                                            className="text-xs font-black text-rose-500/40 hover:text-rose-500 transition-colors uppercase tracking-widest px-4"
-                                                        >
-                                                            Cancelar / Reprogramar
-                                                        </button>
+                                                        {app.status !== 0 && (
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    openActionModal(app);
+                                                                }}
+                                                                className="text-xs font-black text-rose-500/40 hover:text-rose-500 transition-colors uppercase tracking-widest px-4"
+                                                            >
+                                                                Cancelar / Reprogramar
+                                                            </button>
+                                                        )}
                                                         <Button
                                                             onClick={canJoin ? () => handleJoinCall(app) : undefined}
                                                             disabled={!canJoin}
                                                             className="rounded-2xl px-6 h-12 shadow-lg shadow-primary/20 group/btn"
-                                                            variant="primary"
+                                                            variant={app.status === 0 ? "ghost" : "primary"}
                                                         >
                                                             <div className="flex items-center gap-2">
                                                                 <Video className="w-4 h-4 group-hover/btn:rotate-12 transition-transform" />
-                                                                <span>{app.videoLink ? (isExpired ? "Sesión expirada" : "Unirse ahora") : "Cita confirmada"}</span>
+                                                                <span>
+                                                                    {app.status === 0
+                                                                        ? "Pagar ahora"
+                                                                        : "Unirse ahora"}
+                                                                </span>
                                                             </div>
                                                         </Button>
                                                     </>
                                                 ) : app.status === 2 ? (
-                                                    <Button variant="outline" className="rounded-2xl px-6 h-12 border-primary/20 text-primary hover:bg-primary/5">
-                                                        Dejar reseña
-                                                    </Button>
+                                                    app.hasReview ? (
+                                                        <div className="flex flex-col items-end gap-1 px-4 py-2 rounded-2xl bg-amber-500/10 border border-amber-500/20">
+                                                            <div className="flex items-center gap-1 text-amber-500">
+                                                                {[1, 2, 3, 4, 5].map((star) => (
+                                                                    <Star
+                                                                        key={star}
+                                                                        className={`w-3.5 h-3.5 ${
+                                                                            star <= (app.reviewRating ?? 0)
+                                                                                ? "fill-current"
+                                                                                : "text-amber-500/25"
+                                                                        }`}
+                                                                    />
+                                                                ))}
+                                                            </div>
+                                                            <span className="text-[11px] font-bold text-amber-700">
+                                                                Consulta calificada ({app.reviewRating}/5)
+                                                            </span>
+                                                        </div>
+                                                    ) : (
+                                                        <Button
+                                                            variant="outline"
+                                                            onClick={() => openReviewModal(app)}
+                                                            className="rounded-2xl px-6 h-12 border-primary/20 text-primary hover:bg-primary/5"
+                                                        >
+                                                            <span className="flex items-center gap-2">
+                                                                <Star className="w-4 h-4" />
+                                                                Dejar reseña
+                                                            </span>
+                                                        </Button>
+                                                    )
                                                 ) : (
                                                     <span className="text-xs font-bold text-foreground/20 italic p-4">
                                                         No hay acciones disponibles
@@ -539,8 +605,8 @@ export default function AppointmentsPage() {
                                                 <input
                                                     type="date"
                                                     value={rescheduleDate}
-                                                    min={new Date().toISOString().split('T')[0]}
-                                                    max={maxRescheduleDate.toISOString().split('T')[0]}
+                                                    min={minDateStr}
+                                                    max={maxDateStr}
                                                     onChange={(e) => setRescheduleDate(e.target.value)}
                                                     className="w-full p-4 rounded-2xl border border-glass-border bg-secondary/5 font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                                                 />
@@ -606,6 +672,18 @@ export default function AppointmentsPage() {
                     </div>
                 )}
             </AnimatePresence>
+
+            {/* Review Modal */}
+            {reviewAppointment && (
+                <ReviewModal
+                    isOpen={showReviewModal}
+                    onClose={() => setShowReviewModal(false)}
+                    appointmentId={reviewAppointment.id}
+                    psychologistName={reviewAppointment.psychologistName}
+                    therapyName={reviewAppointment.therapyName}
+                    onSuccess={handleReviewSubmitted}
+                />
+            )}
         </div>
     );
 }

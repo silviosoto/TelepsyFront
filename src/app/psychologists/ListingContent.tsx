@@ -15,7 +15,37 @@ import { psychologistService, PsychologistUI } from "@/services/psychologist.ser
 
 const specialties = ["Todas", "Psicología Clínica", "Terapia de Pareja", "Psicología Infantil", "Neuropsicología"];
 
-export function ListingContent() {
+function PsychologistImage({ src, firstName, lastName }: { src?: string; firstName: string; lastName: string }) {
+    const [failedSrc, setFailedSrc] = useState<string | null>(null);
+    const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+    const imageSrc = src && failedSrc !== src ? src : null;
+
+    return (
+        <div className="w-20 h-20 rounded-2xl bg-secondary/20 flex-shrink-0 relative overflow-hidden">
+            {imageSrc ? (
+                <Image
+                    src={imageSrc}
+                    alt={`${firstName} ${lastName}`}
+                    fill
+                    className={`object-cover transition-opacity duration-300 ${loadedSrc === imageSrc ? 'opacity-100' : 'opacity-0'}`}
+                    onLoad={() => {
+                        setLoadedSrc(imageSrc);
+                    }}
+                    onError={() => {
+                        setFailedSrc(imageSrc);
+                    }}
+                />
+            ) : null}
+            {!imageSrc && (
+                <div className="absolute inset-0 flex items-center justify-center text-primary font-bold text-2xl bg-secondary/20">
+                    {firstName[0]}{lastName[0]}
+                </div>
+            )}
+        </div>
+    );
+}
+
+export function ListingContent({ isDashboard = false }: { isDashboard?: boolean }) {
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedSpecialty, setSelectedSpecialty] = useState("Todas");
     const [psychologists, setPsychologists] = useState<PsychologistUI[]>([]);
@@ -62,12 +92,12 @@ export function ListingContent() {
     }, [searchTerm, selectedSpecialty]);
 
     return (
-        <main className="min-h-screen bg-background">
-            <Navbar />
+        <main className={isDashboard ? "min-h-0" : "min-h-screen bg-background"}>
+            {!isDashboard && <Navbar />}
 
             {/* Header / Search Section */}
-            <section className="pt-32 pb-12 bg-secondary/5 border-b border-glass-border">
-                <div className="max-w-7xl mx-auto px-6">
+            <section className={isDashboard ? "pb-12 px-4 md:px-6" : "pt-32 pb-12 bg-secondary/5 border-b border-glass-border"}>
+                <div className={isDashboard ? "" : "max-w-7xl mx-auto px-6"}>
                     <motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -76,9 +106,21 @@ export function ListingContent() {
                         <h1 className="text-3xl md:text-5xl font-bold text-foreground mb-4">
                             Encuentra a tu especialista ideal
                         </h1>
-                        <p className="text-lg text-foreground/70">
+                        <p className="text-lg text-foreground/70 mb-6">
                             Explora perfiles verificados y agenda tu cita en minutos.
                         </p>
+                        <div className="inline-flex flex-col sm:flex-row items-center gap-3 px-5 py-3 rounded-2xl bg-gradient-to-r from-primary/10 via-sky-500/10 to-teal-500/10 border border-primary/20">
+                            <div className="flex items-center gap-2 text-sm text-foreground/85 font-medium">
+                                <Sparkles className="w-4 h-4 text-primary shrink-0" />
+                                <span>¿No sabes a quién elegir? Responde 3 preguntas rápidas</span>
+                            </div>
+                            <Link href={isDashboard ? "/dashboard/patient/match" : "/match"}>
+                                <Button size="sm" className="gap-1.5 whitespace-nowrap">
+                                    Hacer Match Ideal
+                                    <ArrowRight className="w-4 h-4" />
+                                </Button>
+                            </Link>
+                        </div>
                     </motion.div>
 
                     <div className="bg-white p-4 rounded-2xl shadow-xl shadow-primary/5 border border-glass-border flex flex-col md:flex-row gap-4 items-center">
@@ -112,7 +154,7 @@ export function ListingContent() {
 
             {/* Results Grid */}
             <section className="py-12 bg-background" aria-label="Resultados de búsqueda">
-                <div className="max-w-7xl mx-auto px-6">
+                <div className={isDashboard ? "px-4 md:px-6" : "max-w-7xl mx-auto px-6"}>
                     <div className="flex justify-between items-center mb-8">
                         <p className="text-foreground/60">
                             Mostrando <span className="font-bold text-foreground">{filteredPsychologists.length}</span> especialistas
@@ -158,27 +200,25 @@ export function ListingContent() {
                                                 </div>
 
                                                 <div className="p-6 pb-0 flex gap-4">
-                                                    <div className="w-20 h-20 rounded-2xl bg-secondary/20 flex-shrink-0 relative overflow-hidden">
-                                                        {psy.profilePicture ? (
-                                                            <Image
-                                                                src={psy.profilePicture}
-                                                                alt={`${psy.firstName} ${psy.lastName}`}
-                                                                fill
-                                                                className="object-cover"
-                                                            />
-                                                        ) : (
-                                                            <div className="absolute inset-0 flex items-center justify-center text-primary font-bold text-2xl">
-                                                                {psy.firstName[0]}{psy.lastName[0]}
-                                                            </div>
-                                                        )}
-                                                    </div>
+                                                    <PsychologistImage 
+                                                        src={psy.profilePicture}
+                                                        firstName={psy.firstName}
+                                                        lastName={psy.lastName}
+                                                    />
                                                     <div>
                                                         <h3 className="font-bold text-lg text-foreground group-hover:text-primary transition-colors">{psy.firstName} {psy.lastName}</h3>
                                                         <p className="text-sm text-foreground/60 mb-2">{psy.specialization}</p>
-                                                        <div className="flex items-center gap-1 text-yellow-500 text-sm font-bold" aria-label={`Puntuación de ${psy.rating}`}>
-                                                            <Star className="w-4 h-4 fill-current" />
-                                                            {psy.rating} <span className="text-foreground/40 font-normal">({psy.reviews})</span>
-                                                        </div>
+                                                        {psy.reviews > 0 ? (
+                                                            <div className="flex items-center gap-1 text-yellow-500 text-sm font-bold" aria-label={`Puntuación de ${psy.rating}`}>
+                                                                <Star className="w-4 h-4 fill-current" />
+                                                                {psy.rating} <span className="text-foreground/40 font-normal">({psy.reviews})</span>
+                                                            </div>
+                                                        ) : (
+                                                            <div className="flex items-center gap-1 text-foreground/45 text-xs font-semibold">
+                                                                <Star className="w-3.5 h-3.5" />
+                                                                <span>Sin reseñas aún</span>
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
 
@@ -229,7 +269,7 @@ export function ListingContent() {
                                                 </div>
 
                                                 <div className="p-4 bg-secondary/5 border-t border-glass-border">
-                                                    <Link href={`/psychologists/${psy.id}`} className="w-full">
+                                                    <Link href={isDashboard ? `/dashboard/patient/psychologists/${psy.id}` : `/psychologists/${psy.id}`} className="w-full">
                                                         <Button className="w-full rounded-xl group-hover:bg-primary group-hover:text-white transition-all">
                                                             Ver Perfil
                                                             <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -299,8 +339,7 @@ export function ListingContent() {
                 </div>
             </section>
 
-            <Footer />
+            {!isDashboard && <Footer />}
         </main>
     );
 }
-

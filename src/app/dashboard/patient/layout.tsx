@@ -3,15 +3,18 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { User, Calendar, CreditCard, Home, LogOut, Settings, Menu, X } from "lucide-react";
+import { User, Calendar, CreditCard, Home, LogOut, Settings, Menu, X, Sparkles } from "lucide-react";
 import { authService } from "@/services/auth.service";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/Button";
 import { UserAvatar } from "@/components/dashboard/UserAvatar";
+import { SupportWhatsAppButton } from "@/components/dashboard/SupportWhatsAppButton";
 
 const menuItems = [
     { label: "Inicio", href: "/dashboard/patient", icon: Home },
+    { label: "Encontrar mi Match", href: "/dashboard/patient/match", icon: Sparkles },
     { label: "Mis Citas", href: "/dashboard/patient/appointments", icon: Calendar },
+    { label: "Especialistas", href: "/dashboard/patient/psychologists", icon: User },
     { label: "Historial de Pagos", href: "/dashboard/patient/payments", icon: CreditCard },
     { label: "Mi Perfil", href: "/dashboard/patient/profile", icon: User },
 ];
@@ -28,6 +31,12 @@ export default function PatientDashboardLayout({
     useEffect(() => {
         if (!authService.isAuthenticated()) {
             router.replace('/login');
+            return;
+        }
+
+        const currentUser = authService.getUser();
+        if (currentUser?.role === 'Patient' && currentUser?.requiresProfileCompletion) {
+            router.replace('/complete-profile');
         }
     }, [router]);
 
@@ -68,7 +77,8 @@ export default function PatientDashboardLayout({
                     })}
                 </nav>
 
-                <div className="p-4 border-t border-glass-border space-y-4">
+                <div className="p-4 border-t border-glass-border space-y-3">
+                    <SupportWhatsAppButton onNavigate={() => setIsSidebarOpen(false)} />
                     <UserAvatar className="px-2" />
                     <Button
                         variant="ghost"
@@ -87,17 +97,20 @@ export default function PatientDashboardLayout({
             {/* Mobile Header */}
             <div className="fixed top-0 left-0 right-0 h-16 bg-white border-b border-glass-border md:hidden z-20 flex items-center justify-between px-4">
                 <Logo />
-                <button
-                    className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-                    onClick={() => setIsSidebarOpen(true)}
-                >
-                    <Menu className="h-6 w-6" />
-                </button>
+                <div className="flex items-center gap-2">
+                    <SupportWhatsAppButton variant="icon" />
+                    <button
+                        className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                        onClick={() => setIsSidebarOpen(true)}
+                    >
+                        <Menu className="h-6 w-6" />
+                    </button>
+                </div>
             </div>
 
             {/* Main Content */}
             <main className="flex-1 md:ml-64 p-8 pt-24 md:pt-8 bg-secondary/5 min-h-screen">
-                <div className="max-w-5xl mx-auto">
+                <div className="max-w-7xl mx-auto">
                     {children}
                 </div>
             </main>

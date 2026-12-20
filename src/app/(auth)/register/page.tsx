@@ -3,12 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, User, Briefcase, Mail, Lock, Phone, AlertTriangle } from "lucide-react";
+import { ArrowLeft, User, Briefcase, Mail, Lock, Phone, AlertTriangle, Award } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
+import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
 import { useRouter } from "next/navigation";
 import { API_CONFIG } from "@/config";
+import { AuthResponse, authService } from "@/services/auth.service";
 
 
 enum Role {
@@ -24,7 +26,8 @@ export default function RegisterPage() {
         lastName: "",
         email: "",
         phoneNumber: "",
-        password: ""
+        password: "",
+        rethus: ""
     });
     const [cvFile, setCvFile] = useState<File | null>(null);
     const [error, setError] = useState("");
@@ -32,10 +35,17 @@ export default function RegisterPage() {
 
     const handleRoleChange = (newRole: Role) => {
         setRole(newRole);
+        setError("");
     };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
+        const { name, value } = e.target;
+        setFormData((prev) => ({ ...prev, [name]: value }));
+    };
+
+    const handleRethusChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 10);
+        setFormData((prev) => ({ ...prev, rethus: digitsOnly }));
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -58,9 +68,17 @@ export default function RegisterPage() {
             // payload.append("PhoneNumber", formData.phoneNumber);
 
             if (role === Role.PSYCHOLOGIST) {
+                const trimmedRethus = formData.rethus.trim();
+                if (!trimmedRethus) {
+                    throw new Error("Debes ingresar tu número de ReTHUS.");
+                }
+                if (!/^\d{1,10}$/.test(trimmedRethus)) {
+                    throw new Error("El ReTHUS debe contener solo dígitos y tener como máximo 10 dígitos.");
+                }
                 if (!cvFile) {
                     throw new Error("Debes adjuntar tu hoja de vida (CV) con el Rethus incluido.");
                 }
+                payload.append("Rethus", trimmedRethus);
                 payload.append("CvFile", cvFile);
             }
 
@@ -86,6 +104,12 @@ export default function RegisterPage() {
         } finally {
             setIsLoading(false);
         }
+    };
+
+    const handleSocialSuccess = (data: AuthResponse) => {
+        setError("");
+        authService.persistSession(data);
+        router.push(authService.getDashboardRoute(data.role, data.email, data.requiresProfileCompletion));
     };
 
     return (
@@ -163,16 +187,35 @@ export default function RegisterPage() {
                                 </div>
                             )}
 
+                            {role === Role.PATIENT && (
+                                <div className="space-y-4">
+                                    <SocialAuthButtons
+                                        mode="register"
+                                        disabled={isLoading}
+                                        onSuccess={handleSocialSuccess}
+                                        onError={(message) => setError(message)}
+                                    />
+                                    <div className="relative">
+                                        <div className="absolute inset-0 flex items-center">
+                                            <div className="w-full border-t border-glass-border" />
+                                        </div>
+                                        <div className="relative flex justify-center text-xs uppercase">
+                                            <span className="bg-background px-3 text-foreground/50">o regístrate con tu correo</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
                             <div className="grid grid-cols-2 gap-4">
-                                <Input label="Nombre" name="firstName" placeholder="Tu nombre" required autoComplete="given-name" onChange={handleChange} />
-                                <Input label="Apellido" name="lastName" placeholder="Tu apellido" required autoComplete="family-name" onChange={handleChange} />
+                                <Input label="Nombre" name="firstName" placeholder="Tu nombre" value={formData.firstName} required autoComplete="given-name" onChange={handleChange} />
+                                <Input label="Apellido" name="lastName" placeholder="Tu apellido" value={formData.lastName} required autoComplete="family-name" onChange={handleChange} />
                             </div>
 
-                            <Input label="Correo Electrónico" name="email" type="email" placeholder="nombre@ejemplo.com" icon={<Mail />} required autoComplete="email" onChange={handleChange} />
+                            <Input label="Correo Electrónico" name="email" type="email" placeholder="nombre@ejemplo.com" icon={<Mail />} value={formData.email} required autoComplete="email" onChange={handleChange} />
 
-                            <Input label="Teléfono (WhatsApp)" name="phoneNumber" type="tel" placeholder="+57 300 123 4567" icon={<Phone />} required autoComplete="tel" onChange={handleChange} />
+                            <Input label="Teléfono (WhatsApp)" name="phoneNumber" type="tel" placeholder="+57 300 123 4567" icon={<Phone />} value={formData.phoneNumber} required autoComplete="tel" onChange={handleChange} />
 
-                            <Input label="Contraseña" name="password" type="password" placeholder="Crear contraseña segura" icon={<Lock />} required autoComplete="new-password" onChange={handleChange} />
+                            <Input label="Contraseña" name="password" type="password" placeholder="Crear contraseña segura" icon={<Lock />} value={formData.password} required autoComplete="new-password" onChange={handleChange} />
 
                             {role === Role.PSYCHOLOGIST && (
                                 <motion.div
@@ -180,6 +223,24 @@ export default function RegisterPage() {
                                     animate={{ opacity: 1, height: "auto" }}
                                     className="space-y-4 pt-4 border-t border-glass-border"
                                 >
+                                    <div>
+                                        <Input
+                                            label="Número de ReTHUS"
+                                            name="rethus"
+                                            type="text"
+                                            inputMode="numeric"
+                                            pattern="[0-9]{1,10}"
+                                            maxLength={10}
+                                            placeholder="Ej: 1234567890"
+                                            icon={<Award />}
+                                            value={formData.rethus}
+                                            onChange={handleRethusChange}
+                                            required
+                                        />
+                                        <p className="text-xs text-foreground/50 mt-1 ml-1">
+                                            Solo números, máximo 10 dígitos ({formData.rethus.length}/10).
+                                        </p>
+                                    </div>
                                     <div>
                                         <label className="block text-sm font-medium text-foreground mb-1.5 ml-1">
                                             Hoja de Vida (CV)

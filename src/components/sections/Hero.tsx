@@ -39,9 +39,9 @@ export const Hero = () => {
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-4 mb-10">
-                        <Link href="/test">
+                        <Link href="/match">
                             <Button size="lg" className="w-full sm:w-auto shadow-xl shadow-primary/20">
-                                Iniciar test ahora
+                                Encontrar mi psicólogo ideal
                                 <ArrowRight className="ml-2 w-5 h-5" />
                             </Button>
                         </Link>

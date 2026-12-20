@@ -43,7 +43,7 @@ export default function AdminDashboardPage() {
                         </div>
                     </div>
                     <h3 className="text-2xl font-bold mt-4 text-foreground">Configuración</h3>
-                    <p className="text-sm text-foreground/50 font-medium">Comisiones y Descuentos</p>
+                    <p className="text-sm text-foreground/50 font-medium">Comisiones, descuentos y redes</p>
                 </motion.div>
             </div>
         </div>
