@@ -20,6 +20,7 @@ import { paymentService } from "@/services/payment.service";
 import type { WompiCheckoutData } from "@/services/payment.service";
 import { toast } from "sonner";
 import { parseApiDate } from "@/lib/utils";
+import { trackBeginCheckout, trackCheckoutView } from "@/lib/analytics";
 
 interface CheckoutSummary {
     appointmentId: number;
@@ -46,8 +47,14 @@ export default function CheckoutPage() {
             if (!id) return;
             try {
                 const data = await appointmentService.getCheckoutSummary(id);
-                console.log("Sumary", { data })
                 setSummary(data);
+                if (data) {
+                    trackCheckoutView({
+                        appointmentId: data.appointmentId,
+                        therapyName: data.therapyName,
+                        amount: data.amount,
+                    });
+                }
             } catch (error: unknown) {
                 console.error("Failed to fetch checkout summary", error);
                 toast.error("No se pudo cargar la información de la cita");
@@ -74,6 +81,12 @@ export default function CheckoutPage() {
             if (!data) {
                 throw new Error("No se recibió la información del checkout");
             }
+            trackBeginCheckout({
+                appointmentId: summary.appointmentId,
+                invoiceId: summary.invoiceId,
+                therapyName: summary.therapyName,
+                amount: summary.amount,
+            });
             setCheckoutData(data);
             toast.success("Redirigiendo a pasarela de pago...");
         } catch (error: unknown) {

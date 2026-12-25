@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -12,6 +12,12 @@ import { Input } from "@/components/Input";
 import { cn } from "@/lib/utils";
 
 import { psychologistService, PsychologistUI } from "@/services/psychologist.service";
+import {
+    trackCtaClick,
+    trackDirectoryFilter,
+    trackDirectoryView,
+    trackSelectPsychologist,
+} from "@/lib/analytics";
 
 const specialties = ["Todas", "Psicología Clínica", "Terapia de Pareja", "Psicología Infantil", "Neuropsicología"];
 
@@ -53,6 +59,9 @@ export function ListingContent({ isDashboard = false }: { isDashboard?: boolean 
 
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 9;
+    const hasTrackedDirectoryRef = useRef(false);
+    const searchTrackedRef = useRef(false);
+    const surface = isDashboard ? "dashboard" : "public";
 
     useEffect(() => {
         const fetchPsychologists = async () => {
@@ -60,6 +69,11 @@ export function ListingContent({ isDashboard = false }: { isDashboard?: boolean 
             try {
                 const data = await psychologistService.getVerifiedPsychologists();
                 setPsychologists(data);
+                if (!hasTrackedDirectoryRef.current) {
+                    hasTrackedDirectoryRef.current = true;
+                    const verifiedCount = data.filter((p) => p.isVerified).length;
+                    trackDirectoryView(surface, verifiedCount);
+                }
             } catch (error) {
                 console.error(error);
             } finally {
@@ -68,7 +82,7 @@ export function ListingContent({ isDashboard = false }: { isDashboard?: boolean 
         };
 
         fetchPsychologists();
-    }, []);
+    }, [surface]);
 
     const filteredPsychologists = psychologists.filter(psy => {
         const fullName = `${psy.firstName} ${psy.lastName}`;
@@ -114,7 +128,16 @@ export function ListingContent({ isDashboard = false }: { isDashboard?: boolean 
                                 <Sparkles className="w-4 h-4 text-primary shrink-0" />
                                 <span>¿No sabes a quién elegir? Responde 3 preguntas rápidas</span>
                             </div>
-                            <Link href={isDashboard ? "/dashboard/patient/match" : "/match"}>
+                            <Link
+                                href={isDashboard ? "/dashboard/patient/match" : "/match"}
+                                onClick={() =>
+                                    trackCtaClick(
+                                        "directory_match_banner",
+                                        surface,
+                                        isDashboard ? "/dashboard/patient/match" : "/match"
+                                    )
+                                }
+                            >
                                 <Button size="sm" className="gap-1.5 whitespace-nowrap">
                                     Hacer Match Ideal
                                     <ArrowRight className="w-4 h-4" />
@@ -124,21 +147,33 @@ export function ListingContent({ isDashboard = false }: { isDashboard?: boolean 
                     </motion.div>
 
                     <div className="bg-white p-4 rounded-2xl shadow-xl shadow-primary/5 border border-glass-border flex flex-col md:flex-row gap-4 items-center">
-                        <div className="relative flex-1 w-full">
+                        <div className="relative flex-1 w-full" data-clarity-mask="true">
                             <Search className="absolute left-4 top-3.5 w-5 h-5 text-foreground/40" />
                             <input
                                 type="text"
                                 placeholder="Buscar por nombre, especialidad o síntoma..."
                                 className="w-full h-12 pl-12 pr-4 rounded-xl bg-secondary/5 border-none focus:ring-2 focus:ring-primary/20 text-foreground placeholder:text-foreground/40"
                                 value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
+                                onChange={(e) => {
+                                    const nextValue = e.target.value;
+                                    setSearchTerm(nextValue);
+                                    if (nextValue.trim().length >= 3 && !searchTrackedRef.current) {
+                                        searchTrackedRef.current = true;
+                                        trackDirectoryFilter("search");
+                                    } else if (nextValue.trim().length === 0) {
+                                        searchTrackedRef.current = false;
+                                    }
+                                }}
                             />
                         </div>
                         <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0">
                             {specialties.map(spec => (
                                 <button
                                     key={spec}
-                                    onClick={() => setSelectedSpecialty(spec)}
+                                    onClick={() => {
+                                        setSelectedSpecialty(spec);
+                                        trackDirectoryFilter("specialty", spec);
+                                    }}
                                     className={`px-4 py-2 rounded-full whitespace-nowrap text-sm font-medium transition-colors ${selectedSpecialty === spec
                                         ? "bg-primary text-white shadow-lg shadow-primary/20"
                                         : "bg-secondary/10 text-foreground/70 hover:bg-secondary/20"
@@ -269,7 +304,18 @@ export function ListingContent({ isDashboard = false }: { isDashboard?: boolean 
                                                 </div>
 
                                                 <div className="p-4 bg-secondary/5 border-t border-glass-border">
-                                                    <Link href={isDashboard ? `/dashboard/patient/psychologists/${psy.id}` : `/psychologists/${psy.id}`} className="w-full">
+                                                    <Link
+                                                        href={isDashboard ? `/dashboard/patient/psychologists/${psy.id}` : `/psychologists/${psy.id}`}
+                                                        className="w-full"
+                                                        onClick={() =>
+                                                            trackSelectPsychologist({
+                                                                psychologistId: psy.id,
+                                                                source: "directory",
+                                                                surface,
+                                                                position: (currentPage - 1) * itemsPerPage + index + 1,
+                                                            })
+                                                        }
+                                                    >
                                                         <Button className="w-full rounded-xl group-hover:bg-primary group-hover:text-white transition-all">
                                                             Ver Perfil
                                                             <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -329,7 +375,12 @@ export function ListingContent({ isDashboard = false }: { isDashboard?: boolean 
                             <h3 className="text-xl font-bold text-foreground">No encontramos coincidencias</h3>
                             <p>Intenta con otros términos o filtros.</p>
                             <button
-                                onClick={() => { setSearchTerm(""); setSelectedSpecialty("Todas") }}
+                                onClick={() => {
+                                    setSearchTerm("");
+                                    setSelectedSpecialty("Todas");
+                                    searchTrackedRef.current = false;
+                                    trackDirectoryFilter("clear");
+                                }}
                                 className="mt-4 text-primary hover:underline"
                             >
                                 Limpiar filtros

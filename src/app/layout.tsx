@@ -3,6 +3,7 @@ import { Outfit, Inter } from "next/font/google";
 import "./globals.css";
 
 import { Toaster } from "sonner";
+import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -81,6 +82,7 @@ export default function RootLayout({
         className={`${outfit.variable} ${inter.variable} antialiased`}
       >
         {children}
+        <AnalyticsProvider />
         <Toaster position="top-center" richColors />
       </body>
     </html>

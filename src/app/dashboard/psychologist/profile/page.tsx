@@ -1,16 +1,72 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { psychologistService, PsychologistProfileUI } from "@/services/psychologist.service";
+import { authService } from "@/services/auth.service";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
-import { Loader2, Save, X, ShieldCheck, ShieldAlert, Info, Clock } from "lucide-react";
+import { Loader2, Save, X, ShieldCheck, ShieldAlert, Info, Clock, Sparkles } from "lucide-react";
 import { ProfileImageUpload } from "@/components/ProfileImageUpload";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { locationService, DepartmentUI, CityUI } from "@/services/location.service";
 
-export default function ProfilePage() {
+const ONBOARDING_PHONE_STORAGE_KEY = "salumia_psychologist_onboarding_phone";
+
+const PLACEHOLDER_VALUES = new Set([
+    "sin número",
+    "sin numero",
+    "sin ciudad",
+    "sin departamento",
+    "no especificado",
+    "n/a",
+    "online",
+    "pendiente",
+]);
+
+function isMissingOrPlaceholder(value?: string | null): boolean {
+    if (!value) return true;
+    const normalized = value.trim().toLowerCase();
+    return !normalized || PLACEHOLDER_VALUES.has(normalized);
+}
+
+function getMissingProfileFields(profile: PsychologistProfileUI): string[] {
+    const missing: string[] = [];
+    if (isMissingOrPlaceholder(profile.state)) missing.push("Departamento");
+    if (isMissingOrPlaceholder(profile.city)) missing.push("Ciudad");
+    if (isMissingOrPlaceholder(profile.phone)) missing.push("Teléfono");
+    if (isMissingOrPlaceholder(profile.gender)) missing.push("Género");
+    if (isMissingOrPlaceholder(profile.documentType) || isMissingOrPlaceholder(profile.documentNumber)) {
+        missing.push("Documento de identidad");
+    }
+    if (isMissingOrPlaceholder(profile.university)) missing.push("Universidad");
+    if (!profile.bio || profile.bio.trim().length < 50) missing.push("Biografía profesional");
+    return missing;
+}
+
+function sanitizeProfileForEdit(profile: PsychologistProfileUI, prefillPhone?: string): PsychologistProfileUI {
+    const cleanPhone = isMissingOrPlaceholder(profile.phone) ? (prefillPhone || "") : profile.phone;
+    return {
+        ...profile,
+        state: isMissingOrPlaceholder(profile.state) ? "" : profile.state,
+        city: isMissingOrPlaceholder(profile.city) ? "" : profile.city,
+        phone: cleanPhone,
+        gender: isMissingOrPlaceholder(profile.gender) ? "" : profile.gender,
+        documentType: isMissingOrPlaceholder(profile.documentType) ? "" : profile.documentType,
+        documentNumber: isMissingOrPlaceholder(profile.documentNumber) ? "" : profile.documentNumber,
+        university: isMissingOrPlaceholder(profile.university) ? "" : profile.university,
+        bio: profile.bio || "",
+        hobbies: profile.hobbies || "",
+        paymentAccount: profile.paymentAccount || "",
+    };
+}
+
+function ProfilePageContent() {
+    const router = useRouter();
+    const searchParams = useSearchParams();
+    const isOnboarding = searchParams.get("onboarding") === "1";
+
     const [psychologist, setPsychologist] = useState<PsychologistProfileUI | null>(null);
     const [isEditing, setIsEditing] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
@@ -22,13 +78,23 @@ export default function ProfilePage() {
     const [cities, setCities] = useState<CityUI[]>([]);
     const [isLoadingLocations, setIsLoadingLocations] = useState(false);
 
-    const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<PsychologistProfileUI>();
+    const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<PsychologistProfileUI>();
 
     const selectedState = watch("state");
 
     useEffect(() => {
         fetchProfile();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const getOnboardingPhone = (): string => {
+        if (typeof window === "undefined") return "";
+        try {
+            return sessionStorage.getItem(ONBOARDING_PHONE_STORAGE_KEY) || "";
+        } catch {
+            return "";
+        }
+    };
 
     const fetchProfile = async () => {
         setIsLoading(true);
@@ -44,11 +110,18 @@ export default function ProfilePage() {
                 if (data) {
                     setPsychologist(data);
                     setPsychologistId(data.id);
-                    reset(data); // Initialize form with data
 
-                    // If has department, load cities
-                    if (data.state) {
-                        const dep = deps.find(d => d.name === data.state);
+                    const sanitized = sanitizeProfileForEdit(data, getOnboardingPhone());
+                    reset(sanitized);
+
+                    const missingFields = getMissingProfileFields(data);
+                    if (isOnboarding || missingFields.length > 0) {
+                        setIsEditing(true);
+                    }
+
+                    // If has valid department, load cities
+                    if (sanitized.state) {
+                        const dep = deps.find(d => d.name === sanitized.state);
                         if (dep) {
                             const cts = await locationService.getCities(dep.id);
                             setCities(cts);
@@ -106,9 +179,30 @@ export default function ProfilePage() {
 
             if (!psychologistId) return;
             await psychologistService.updateProfile(psychologistId, dto);
-            setPsychologist({ ...psychologist, ...data } as PsychologistProfileUI);
+            const updatedProfile = { ...psychologist, ...data } as PsychologistProfileUI;
+            setPsychologist(updatedProfile);
+            authService.updateStoredUser({
+                firstName: data.firstName,
+                lastName: data.lastName,
+                requiresProfileCompletion: false,
+            });
+            if (typeof window !== "undefined") {
+                try {
+                    sessionStorage.removeItem(ONBOARDING_PHONE_STORAGE_KEY);
+                } catch {
+                    // Ignore storage restrictions
+                }
+            }
             setIsEditing(false);
-            setMessage({ text: "Perfil actualizado correctamente", type: 'success' });
+            if (isOnboarding) {
+                router.replace("/dashboard/psychologist/profile");
+            }
+            setMessage({
+                text: isOnboarding
+                    ? "¡Perfil profesional completado y guardado correctamente!"
+                    : "Perfil actualizado correctamente",
+                type: 'success'
+            });
         } catch (error) {
             console.error("Error updating profile", error);
             setMessage({ text: "Error al actualizar el perfil", type: 'error' });
@@ -148,6 +242,8 @@ export default function ProfilePage() {
         return <div className="text-center p-8">No se encontró el perfil del psicólogo.</div>;
     }
 
+    const missingFields = getMissingProfileFields(psychologist);
+
     return (
         <div className="max-w-4xl mx-auto">
             <div className="flex justify-between items-center mb-8">
@@ -156,11 +252,49 @@ export default function ProfilePage() {
                     <p className="text-gray-500">Administra tu información pública y privada</p>
                 </div>
                 {!isEditing && (
-                    <Button onClick={() => setIsEditing(true)} variant="primary">
+                    <Button
+                        onClick={() => {
+                            reset(sanitizeProfileForEdit(psychologist, getOnboardingPhone()));
+                            setIsEditing(true);
+                        }}
+                        variant="primary"
+                    >
                         Editar Perfil
                     </Button>
                 )}
             </div>
+
+            {missingFields.length > 0 && (
+                <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="mb-6 p-6 bg-primary/5 rounded-3xl border border-primary/20 shadow-sm flex flex-col md:flex-row gap-4 items-start"
+                >
+                    <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center flex-shrink-0 text-primary">
+                        <Sparkles className="w-6 h-6" />
+                    </div>
+                    <div className="flex-1">
+                        <h3 className="text-foreground font-bold mb-1">
+                            {isOnboarding
+                                ? "¡Bienvenido a Salumia! Completa tu perfil profesional"
+                                : "Completa los datos faltantes de tu perfil"}
+                        </h3>
+                        <p className="text-foreground/70 text-sm leading-relaxed mb-3">
+                            Diligencia la siguiente información para que nuestro equipo pueda verificar tu cuenta y los pacientes conozcan tu experiencia:
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                            {missingFields.map((field) => (
+                                <span
+                                    key={field}
+                                    className="text-xs font-semibold px-2.5 py-1 rounded-full bg-white text-primary border border-primary/20"
+                                >
+                                    {field}
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+                </motion.div>
+            )}
 
             {message && (
                 <motion.div
@@ -192,7 +326,7 @@ export default function ProfilePage() {
             )}
 
             {isEditing ? (
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-8 bg-white/80 backdrop-blur-sm p-8 rounded-2xl shadow-sm border border-glass-border">
+                <form onSubmit={handleSubmit(onSubmit)} data-clarity-mask="true" className="space-y-8 bg-white/80 backdrop-blur-sm p-8 rounded-2xl shadow-sm border border-glass-border">
                     {/* Header Row: Profile Picture & Basic Names */}
                     <div className="flex flex-col md:flex-row gap-8 items-start pb-8 border-b border-glass-border">
                         <div className="flex-shrink-0 flex flex-col items-center gap-3 w-full md:w-auto">
@@ -274,7 +408,7 @@ export default function ProfilePage() {
                                     title="El correo está vinculado a tu cuenta y no se puede cambiar desde aquí."
                                 />
                                 <div className="flex flex-col gap-1.5">
-                                    <label className="text-sm font-medium text-gray-700">Généro *</label>
+                                    <label className="text-sm font-medium text-gray-700">Género *</label>
                                     <select
                                         {...register("gender", { required: "El género es requerido" })}
                                         className="h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-primary"
@@ -282,6 +416,7 @@ export default function ProfilePage() {
                                         <option value="">Selecciona...</option>
                                         <option value="Masculino">Masculino</option>
                                         <option value="Femenino">Femenino</option>
+                                        <option value="Otro">Otro</option>
                                     </select>
                                     {errors.gender && <p className="text-xs text-red-500">{errors.gender.message}</p>}
                                 </div>
@@ -492,5 +627,19 @@ export default function ProfilePage() {
                 </div>
             )}
         </div>
+    );
+}
+
+export default function ProfilePage() {
+    return (
+        <Suspense
+            fallback={
+                <div className="flex h-full items-center justify-center">
+                    <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+                </div>
+            }
+        >
+            <ProfilePageContent />
+        </Suspense>
     );
 }

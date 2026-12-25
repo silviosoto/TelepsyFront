@@ -64,7 +64,7 @@ export const psychologistService = {
             gender: psy.person?.gender || 'N/A',
             documentType: psy.person?.documentType || '',
             documentNumber: psy.person?.documentNumber || '',
-            experience: psy.experienceYears || 5,
+            experience: psy.experienceYears ?? 0,
             price: psy.sessionRate || 100000,
             averageRating: Number(psy.averageRating ?? 0),
             rating: Number(psy.reviewsCount ?? 0) > 0 ? Number(psy.averageRating ?? 0).toFixed(1) : 'Nuevo',

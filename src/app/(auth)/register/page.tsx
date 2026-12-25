@@ -11,11 +11,49 @@ import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
 import { useRouter } from "next/navigation";
 import { API_CONFIG } from "@/config";
 import { AuthResponse, authService } from "@/services/auth.service";
+import { trackRegisterRoleSwitch, trackSignUp } from "@/lib/analytics";
 
 
 enum Role {
     PATIENT = "Patient",
     PSYCHOLOGIST = "Psychologist"
+}
+
+const ALLOWED_CV_EXTENSIONS = [".pdf", ".doc", ".docx"];
+
+function extractRegisterErrorMessage(data: unknown): string {
+    const fallback = "No se pudo completar el registro. Verifica los datos ingresados e inténtalo nuevamente.";
+    if (!data || typeof data !== "object") {
+        return fallback;
+    }
+
+    const payload = data as {
+        message?: unknown;
+        errors?: unknown;
+    };
+
+    if (Array.isArray(payload.errors)) {
+        const firstStructured = payload.errors.find(
+            (item): item is { message?: string } =>
+                Boolean(item) && typeof item === "object" && typeof (item as { message?: unknown }).message === "string"
+        );
+        if (firstStructured?.message) {
+            return firstStructured.message;
+        }
+    } else if (payload.errors && typeof payload.errors === "object") {
+        const allErrors = Object.values(payload.errors)
+            .flat()
+            .filter((msg): msg is string => typeof msg === "string" && msg.trim().length > 0);
+        if (allErrors.length > 0) {
+            return allErrors[0];
+        }
+    }
+
+    if (typeof payload.message === "string" && payload.message.trim().length > 0) {
+        return payload.message;
+    }
+
+    return fallback;
 }
 
 export default function RegisterPage() {
@@ -36,6 +74,7 @@ export default function RegisterPage() {
     const handleRoleChange = (newRole: Role) => {
         setRole(newRole);
         setError("");
+        trackRegisterRoleSwitch(newRole);
     };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -54,12 +93,48 @@ export default function RegisterPage() {
         setError("");
 
         try {
+            const trimmedFirstName = formData.firstName.trim();
+            const trimmedLastName = formData.lastName.trim();
+            const trimmedEmail = formData.email.trim();
+            const trimmedPhone = formData.phoneNumber.trim();
+
+            if (!trimmedFirstName) {
+                throw new Error("El nombre es obligatorio.");
+            }
+            if (!trimmedLastName) {
+                throw new Error("El apellido es obligatorio.");
+            }
+            if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+                throw new Error("Ingresa un correo electrónico válido.");
+            }
+            if (!trimmedPhone) {
+                throw new Error("El teléfono es obligatorio.");
+            }
+            if (!formData.password) {
+                throw new Error("La contraseña es obligatoria.");
+            }
+            if (formData.password.length < 6) {
+                throw new Error("La contraseña debe tener al menos 6 caracteres.");
+            }
+            if (!/[A-Z]/.test(formData.password)) {
+                throw new Error("La contraseña debe contener al menos una letra mayúscula (A-Z).");
+            }
+            if (!/[a-z]/.test(formData.password)) {
+                throw new Error("La contraseña debe contener al menos una letra minúscula (a-z).");
+            }
+            if (!/\d/.test(formData.password)) {
+                throw new Error("La contraseña debe contener al menos un número (0-9).");
+            }
+            if (!/[^A-Za-z0-9]/.test(formData.password)) {
+                throw new Error("La contraseña debe contener al menos un carácter especial (por ejemplo: !, @, #, $).");
+            }
+
             const endpoint = `${API_CONFIG.BASE_URL}/auth/register`;
 
             const payload = new FormData();
-            payload.append("FirstName", formData.firstName);
-            payload.append("LastName", formData.lastName);
-            payload.append("Email", formData.email);
+            payload.append("FirstName", trimmedFirstName);
+            payload.append("LastName", trimmedLastName);
+            payload.append("Email", trimmedEmail);
             payload.append("Password", formData.password);
             payload.append("Role", role);
 
@@ -76,31 +151,66 @@ export default function RegisterPage() {
                     throw new Error("El ReTHUS debe contener solo dígitos y tener como máximo 10 dígitos.");
                 }
                 if (!cvFile) {
-                    throw new Error("Debes adjuntar tu hoja de vida (CV) con el Rethus incluido.");
+                    throw new Error("Debes adjuntar tu hoja de vida (CV) con el ReTHUS incluido.");
+                }
+                const lowerName = cvFile.name.toLowerCase();
+                const hasAllowedExtension = ALLOWED_CV_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
+                if (!hasAllowedExtension) {
+                    throw new Error("La hoja de vida (CV) debe estar en formato PDF, DOC o DOCX.");
                 }
                 payload.append("Rethus", trimmedRethus);
                 payload.append("CvFile", cvFile);
             }
 
-            const response = await fetch(endpoint, {
-                method: 'POST',
-                body: payload
-            });
+            let response: Response;
+            try {
+                response = await fetch(endpoint, {
+                    method: 'POST',
+                    body: payload
+                });
+            } catch {
+                throw new Error("No se pudo conectar con el servidor. Verifica tu conexión e inténtalo nuevamente.");
+            }
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                if (data.errors) {
-                    const firstError = Object.values(data.errors)[0] as string[];
-                    throw new Error(firstError?.[0] || 'Error en el registro');
+                throw new Error(extractRegisterErrorMessage(data));
+            }
+
+            const authData = data as AuthResponse;
+            const resolvedRole = authData.role || role;
+            const resolvedEmail = authData.email || trimmedEmail;
+
+            trackSignUp("email", resolvedRole);
+
+            if (resolvedRole === Role.PSYCHOLOGIST && authData?.token) {
+                authService.persistSession({
+                    ...authData,
+                    role: resolvedRole,
+                    email: resolvedEmail,
+                    firstName: authData.firstName || trimmedFirstName,
+                    lastName: authData.lastName || trimmedLastName,
+                });
+                if (typeof window !== "undefined" && trimmedPhone) {
+                    try {
+                        sessionStorage.setItem("salumia_psychologist_onboarding_phone", trimmedPhone);
+                    } catch {
+                        // Ignore storage restrictions
+                    }
                 }
-                throw new Error(data.message || 'Error en el registro');
+                router.replace("/dashboard/psychologist/profile?onboarding=1");
+                return;
             }
 
             router.push("/login");
 
-        } catch (err: any) {
-            setError(err.message);
+        } catch (err: unknown) {
+            if (err instanceof TypeError) {
+                setError("No se pudo conectar con el servidor. Verifica tu conexión e inténtalo nuevamente.");
+            } else {
+                setError(err instanceof Error && err.message ? err.message : "Ocurrió un error al crear la cuenta. Inténtalo nuevamente.");
+            }
         } finally {
             setIsLoading(false);
         }
@@ -109,6 +219,7 @@ export default function RegisterPage() {
     const handleSocialSuccess = (data: AuthResponse) => {
         setError("");
         authService.persistSession(data);
+        trackSignUp("google", data.role || Role.PATIENT);
         router.push(authService.getDashboardRoute(data.role, data.email, data.requiresProfileCompletion));
     };
 
@@ -178,6 +289,8 @@ export default function RegisterPage() {
                             exit={{ opacity: 0, x: -20 }}
                             transition={{ duration: 0.3 }}
                             className="space-y-6"
+                            data-clarity-mask="true"
+                            noValidate
                             onSubmit={handleSubmit}
                         >
                             {error && (
@@ -215,7 +328,22 @@ export default function RegisterPage() {
 
                             <Input label="Teléfono (WhatsApp)" name="phoneNumber" type="tel" placeholder="+57 300 123 4567" icon={<Phone />} value={formData.phoneNumber} required autoComplete="tel" onChange={handleChange} />
 
-                            <Input label="Contraseña" name="password" type="password" placeholder="Crear contraseña segura" icon={<Lock />} value={formData.password} required autoComplete="new-password" onChange={handleChange} />
+                            <div>
+                                <Input
+                                    label="Contraseña"
+                                    name="password"
+                                    type="password"
+                                    placeholder="Crear contraseña segura"
+                                    icon={<Lock />}
+                                    value={formData.password}
+                                    required
+                                    autoComplete="new-password"
+                                    onChange={handleChange}
+                                />
+                                <p className="text-xs text-foreground/50 mt-1 ml-1">
+                                    Mínimo 6 caracteres, incluyendo mayúscula, minúscula, número y carácter especial (ej. !@#$).
+                                </p>
+                            </div>
 
                             {role === Role.PSYCHOLOGIST && (
                                 <motion.div

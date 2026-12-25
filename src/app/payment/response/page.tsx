@@ -16,6 +16,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/sections/Footer";
 import { Button } from "@/components/Button";
 import { paymentService, type PaymentStatus } from "@/services/payment.service";
+import { trackPaymentResult } from "@/lib/analytics";
 
 function PaymentResponseContent() {
     const searchParams = useSearchParams();
@@ -42,6 +43,14 @@ function PaymentResponseContent() {
                 if (result) {
                     setPayment(result);
                     setLookupFailed(false);
+                    if (result.status !== "PENDING") {
+                        trackPaymentResult({
+                            status: result.status,
+                            reference: result.reference || reference,
+                            amount: result.amount,
+                            currency: result.currency,
+                        });
+                    }
                     if (result.status === "PENDING" && attempts < 10) {
                         attempts += 1;
                         timer = setTimeout(checkStatus, 3000);

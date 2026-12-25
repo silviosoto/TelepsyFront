@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "../Button";
+import { trackCtaClick } from "@/lib/analytics";
 
 export const CTA = () => {
     return (
@@ -24,7 +25,10 @@ export const CTA = () => {
                     <p className="text-xl text-white/80 mb-10 max-w-2xl mx-auto">
                         Da el primer paso hoy. Encuentra al profesional que realmente te entienda en menos de lo que dura una canción.
                     </p>
-                    <Link href="/test">
+                    <Link
+                        href="/test"
+                        onClick={() => trackCtaClick("start_matching_test", "landing_cta", "/test")}
+                    >
                         <Button
                             size="lg"
                             className="bg-white text-primary hover:bg-white/90 shadow-2xl h-16 px-10 text-lg"

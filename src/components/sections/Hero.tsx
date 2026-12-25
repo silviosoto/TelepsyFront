@@ -5,6 +5,7 @@ import { ArrowRight, CheckCircle, Smartphone, Tablet, Monitor } from "lucide-rea
 import Link from "next/link";
 import { Button } from "../Button";
 import { Card } from "../Card";
+import { trackCtaClick } from "@/lib/analytics";
 
 export const Hero = () => {
     return (
@@ -39,13 +40,19 @@ export const Hero = () => {
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-4 mb-10">
-                        <Link href="/match">
+                        <Link
+                            href="/match"
+                            onClick={() => trackCtaClick("find_psychologist_match", "hero", "/match")}
+                        >
                             <Button size="lg" className="w-full sm:w-auto shadow-xl shadow-primary/20">
                                 Encontrar mi psicólogo ideal
                                 <ArrowRight className="ml-2 w-5 h-5" />
                             </Button>
                         </Link>
-                        <Link href="#how-it-works">
+                        <Link
+                            href="#how-it-works"
+                            onClick={() => trackCtaClick("how_it_works", "hero", "#how-it-works")}
+                        >
                             <Button variant="ghost" size="lg" className="w-full sm:w-auto">
                                 Ver cómo funciona
                             </Button>
