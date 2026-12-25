@@ -10,6 +10,7 @@ import { Input } from "@/components/Input";
 import { authService } from "@/services/auth.service";
 import { patientService } from "@/services/patient.service";
 import { CityUI, DepartmentUI, locationService } from "@/services/location.service";
+import { trackProfileCompleted } from "@/lib/analytics";
 
 interface CompleteProfileFormState {
     firstName: string;
@@ -258,6 +259,8 @@ export default function CompleteProfilePage() {
                 requiresProfileCompletion: false,
             });
 
+            trackProfileCompleted();
+
             toast.success("¡Perfil completado con éxito!", {
                 description: "Ya puedes explorar psicólogos y agendar tu primera sesión.",
             });
@@ -335,7 +338,7 @@ export default function CompleteProfilePage() {
                         </p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-5">
+                    <form onSubmit={handleSubmit} className="space-y-5" data-clarity-mask="true">
                         {error && (
                             <div className="p-3 rounded-xl bg-red-50 text-red-600 text-sm border border-red-100 flex items-center gap-2">
                                 <AlertTriangle className="w-4 h-4 shrink-0" />

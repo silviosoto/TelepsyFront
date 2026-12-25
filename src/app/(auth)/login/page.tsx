@@ -11,6 +11,7 @@ import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
 import { useRouter } from "next/navigation";
 import { API_CONFIG } from "@/config";
 import { AuthResponse, authService } from "@/services/auth.service";
+import { trackLogin } from "@/lib/analytics";
 
 
 export default function LoginPage() {
@@ -37,7 +38,7 @@ export default function LoginPage() {
                 throw new Error(data.message || 'Error al iniciar sesión');
             }
 
-            handleAuthSuccess(data);
+            handleAuthSuccess(data, "email");
 
         } catch (err: any) {
             setError(err.message);
@@ -46,9 +47,10 @@ export default function LoginPage() {
         }
     };
 
-    const handleAuthSuccess = (data: AuthResponse) => {
+    const handleAuthSuccess = (data: AuthResponse, method: "email" | "google" = "email") => {
         setError("");
         authService.persistSession(data);
+        trackLogin(method, data.role || "patient");
         router.push(authService.getDashboardRoute(data.role, data.email || email, data.requiresProfileCompletion));
     };
 
@@ -68,7 +70,7 @@ export default function LoginPage() {
                         </p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-6">
+                    <form onSubmit={handleSubmit} className="space-y-6" data-clarity-mask="true">
                         {error && (
                             <div className="p-3 rounded-lg bg-red-50 text-red-600 text-sm border border-red-100 flex items-center gap-2">
                                 <AlertTriangle className="w-4 h-4" />
@@ -140,7 +142,7 @@ export default function LoginPage() {
                         <SocialAuthButtons
                             mode="login"
                             disabled={isLoading}
-                            onSuccess={handleAuthSuccess}
+                            onSuccess={(data) => handleAuthSuccess(data, "google")}
                             onError={(message) => setError(message)}
                         />
                     </div>

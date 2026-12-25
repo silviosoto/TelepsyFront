@@ -14,6 +14,12 @@ import { psychologistService, PsychologistProfileUI } from "@/services/psycholog
 import { appointmentService } from "@/services/appointment.service";
 import { PsychologistReviewsResponse, reviewService } from "@/services/review.service";
 import { parseApiDate } from "@/lib/utils";
+import {
+    trackBookingInitiated,
+    trackPsychologistProfileView,
+    trackServiceSelected,
+    trackSlotSelected,
+} from "@/lib/analytics";
 import { toast } from "sonner";
 
 interface ScheduleItem {
@@ -77,6 +83,15 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
                 const activeServices = (servicesData as any[] || []).filter(s => s.isActive);
                 setServices(activeServices);
 
+                if (profileData) {
+                    trackPsychologistProfileView({
+                        psychologistId: id,
+                        isVerified: Boolean(profileData.isVerified),
+                        servicesCount: activeServices.length,
+                        surface: isDashboard ? "dashboard" : "public",
+                    });
+                }
+
                 if (activeServices.length > 0) {
                     setSelectedService(activeServices[0]);
                 }
@@ -105,7 +120,7 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
         };
         document.addEventListener("mousedown", handleClickOutside);
         return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, [id]);
+    }, [id, isDashboard]);
 
     useEffect(() => {
         if (!id) return;
@@ -175,6 +190,14 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
 
         const token = localStorage.getItem("token");
         if (!token) {
+            trackBookingInitiated({
+                psychologistId: id,
+                therapyId: selectedService.therapyId,
+                therapyName: selectedService.therapyName,
+                rate: Number(selectedService.rate) || 0,
+                packageSessions,
+                requiresLogin: true,
+            });
             toast.error("Debes iniciar sesión para reservar una cita");
             router.push("/login?redirect=" + encodeURIComponent(window.location.pathname));
             return;
@@ -195,6 +218,14 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
             });
 
             if (result && result.appointmentId) {
+                trackBookingInitiated({
+                    psychologistId: id,
+                    therapyId: selectedService.therapyId,
+                    therapyName: selectedService.therapyName,
+                    rate: Number(selectedService.rate) || 0,
+                    packageSessions,
+                    requiresLogin: false,
+                });
                 toast.success("¡Reserva preparada con éxito! Redirigiendo al pago seguro...");
                 setTimeout(() => {
                     router.push(`/appointments/checkout/${result.appointmentId}`);
@@ -549,6 +580,12 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
                                                                 onClick={() => {
                                                                     setSelectedService(service);
                                                                     setIsDropdownOpen(false);
+                                                                    trackServiceSelected({
+                                                                        psychologistId: id,
+                                                                        therapyId: service.therapyId,
+                                                                        therapyName: service.therapyName,
+                                                                        rate: Number(service.rate) || 0,
+                                                                    });
                                                                 }}
                                                                 className={`w-full flex items-center justify-between p-4 rounded-xl transition-all hover:bg-primary/5 group ${selectedService?.therapyId === service.therapyId ? 'bg-primary/5' : ''}`}
                                                             >
@@ -676,7 +713,23 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
                                                     <button
                                                         key={time}
                                                         disabled={isPast || isBooked}
-                                                        onClick={() => setSelectedTime(time)}
+                                                        onClick={() => {
+                                                            setSelectedTime(time);
+                                                            const todayMidnight = new Date();
+                                                            todayMidnight.setHours(0, 0, 0, 0);
+                                                            const selectedMidnight = new Date(selectedDate);
+                                                            selectedMidnight.setHours(0, 0, 0, 0);
+                                                            const dayOffset = Math.max(
+                                                                0,
+                                                                Math.round((selectedMidnight.getTime() - todayMidnight.getTime()) / 86400000)
+                                                            );
+                                                            trackSlotSelected({
+                                                                psychologistId: id,
+                                                                dayOffset,
+                                                                timeSlot: time,
+                                                                packageSessions,
+                                                            });
+                                                        }}
                                                         className={`py-2 px-3 rounded-lg text-sm font-medium transition-all ${selectedTime === time
                                                             ? "bg-primary text-white shadow-md"
                                                             : isPast
@@ -697,7 +750,7 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
                                         </div>
                                     </div>
 
-                                    <div>
+                                    <div data-clarity-mask="true">
                                         <label className="block text-sm font-bold text-foreground mb-2 flex items-center justify-between">
                                             <span className="flex items-center gap-2">
                                                 <MessageSquare className="w-4 h-4 text-primary" /> Motivo de consulta

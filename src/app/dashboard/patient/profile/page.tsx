@@ -117,7 +117,7 @@ export default function PatientProfilePage() {
             </div>
 
             <div className="bg-white border border-glass-border rounded-[2.5rem] overflow-hidden shadow-sm">
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-0">
+                <form onSubmit={handleSubmit(onSubmit)} className="space-y-0" data-clarity-mask="true">
                     <div className="p-8 md:p-10 space-y-10">
                         {/* Personal Information Section */}
                         <div className="space-y-6">

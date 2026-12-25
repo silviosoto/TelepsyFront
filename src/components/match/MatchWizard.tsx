@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
@@ -13,6 +14,7 @@ import { StepLocation } from "./steps/StepLocation";
 import { MatchAnalyzingState } from "./MatchAnalyzingState";
 import { MatchSummaryBar } from "./MatchSummaryBar";
 import { MatchResultsGrid } from "./MatchResultsGrid";
+import { trackMatchCompleted, trackMatchStep } from "@/lib/analytics";
 
 interface MatchWizardProps {
     isDashboard?: boolean;
@@ -51,6 +53,30 @@ export function MatchWizard({ isDashboard = false }: MatchWizardProps) {
 
     const isWizardStep = step === 1 || step === 2 || step === 3;
     const canFinishStep3 = formState.anyLocation || Boolean(formState.departmentId);
+    const surface = isDashboard ? "dashboard" : "public";
+    const lastTrackedResultKeyRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (step === 1 || step === 2 || step === 3) {
+            trackMatchStep(step, surface);
+        }
+    }, [step, surface]);
+
+    useEffect(() => {
+        if (step !== "results" || !results || isSearching) return;
+        const resultKey = `${results.totalCount}-${formState.specialtyIds.join(",")}-${formState.preferredTimeBands.join(",")}-${formState.dayPreference}-${formState.anyLocation}-${formState.departmentId ?? ""}-${formState.cityId ?? ""}`;
+        if (lastTrackedResultKeyRef.current === resultKey) return;
+        lastTrackedResultKeyRef.current = resultKey;
+
+        trackMatchCompleted({
+            specialtiesCount: formState.specialtyIds.length,
+            timeBandsCount: formState.preferredTimeBands.length,
+            dayPreference: formState.dayPreference,
+            anyLocation: formState.anyLocation,
+            resultsCount: results.totalCount,
+            surface,
+        });
+    }, [step, results, isSearching, formState, surface]);
 
     return (
         <main className={isDashboard ? "min-h-0" : "min-h-screen bg-background flex flex-col"}>

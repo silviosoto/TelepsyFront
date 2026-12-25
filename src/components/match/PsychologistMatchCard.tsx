@@ -17,6 +17,7 @@ import {
 import { PsychologistMatchResult } from "@/services/matching.service";
 import { Button } from "@/components/Button";
 import { cn } from "@/lib/utils";
+import { trackSelectPsychologist } from "@/lib/analytics";
 
 interface PsychologistMatchCardProps {
     psychologist: PsychologistMatchResult;
@@ -204,7 +205,19 @@ export function PsychologistMatchCard({
                     </div>
                 </div>
 
-                <Link href={profileHref}>
+                <Link
+                    href={profileHref}
+                    onClick={() =>
+                        trackSelectPsychologist({
+                            psychologistId: psychologist.id,
+                            source: "match",
+                            surface: isDashboard ? "dashboard" : "public",
+                            matchTier: psychologist.matchTier,
+                            matchScore: psychologist.matchScore,
+                            position: index + 1,
+                        })
+                    }
+                >
                     <Button size="sm" className="gap-1.5">
                         Ver perfil y agendar
                         <ArrowRight className="w-4 h-4" />
