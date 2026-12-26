@@ -136,7 +136,7 @@ export function isSensitiveRoute(pathname: string | null | undefined): boolean {
 
 export function getRouteGroup(pathname: string): string {
     if (pathname === "/") return "landing";
-    if (pathname.startsWith("/match") || pathname.startsWith("/dashboard/patient/match")) return "match";
+    if (pathname.startsWith("/match") || pathname.startsWith("/test") || pathname.startsWith("/dashboard/patient/match")) return "match";
     if (pathname.startsWith("/psychologists") || pathname.startsWith("/dashboard/patient/psychologists")) return "psychologists";
     if (pathname.startsWith("/appointments/checkout")) return "checkout";
     if (pathname.startsWith("/payment/response")) return "payment_response";

@@ -1,12 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "framer-motion";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "../Button";
+import { MatchModal } from "@/components/match/MatchModal";
 import { trackCtaClick } from "@/lib/analytics";
 
 export const CTA = () => {
+    const [isMatchModalOpen, setIsMatchModalOpen] = useState(false);
+
+    const handleStartMatchTest = () => {
+        trackCtaClick("start_matching_test", "landing_cta", "match_modal");
+        setIsMatchModalOpen(true);
+    };
+
     return (
         <section className="py-20 relative overflow-hidden bg-primary text-white">
             {/* Abstract Background Shapes */}
@@ -20,28 +28,33 @@ export const CTA = () => {
                     viewport={{ once: true }}
                 >
                     <h2 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
-                        Tu bienestar mental no puede esperar.
+                        Haz match con tu psicólogo ideal hoy.
                     </h2>
                     <p className="text-xl text-white/80 mb-10 max-w-2xl mx-auto">
-                        Da el primer paso hoy. Encuentra al profesional que realmente te entienda en menos de lo que dura una canción.
+                        Cuéntanos qué necesitas en menos de un minuto y nuestra IA te conectará con los psicólogos verificados que mejor se adaptan a ti, sin necesidad de registrarte.
                     </p>
-                    <Link
-                        href="/test"
-                        onClick={() => trackCtaClick("start_matching_test", "landing_cta", "/test")}
+                    <Button
+                        type="button"
+                        size="lg"
+                        onClick={handleStartMatchTest}
+                        className="bg-white text-primary hover:bg-white/90 shadow-2xl h-16 px-10 text-lg"
                     >
-                        <Button
-                            size="lg"
-                            className="bg-white text-primary hover:bg-white/90 shadow-2xl h-16 px-10 text-lg"
-                        >
-                            Comenzar mi test ahora
-                            <ArrowRight className="ml-2 w-6 h-6" />
-                        </Button>
-                    </Link>
+                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary mr-3 shrink-0">
+                            <Sparkles className="w-4 h-4" aria-hidden="true" />
+                        </span>
+                        Hacer match con IA ahora
+                        <ArrowRight className="ml-2.5 w-6 h-6 shrink-0" aria-hidden="true" />
+                    </Button>
                     <p className="mt-6 text-sm text-white/60">
-                        Prueba gratuita de matching • Sin compromiso
+                        Match gratuito con IA • Sin registro ni compromiso
                     </p>
                 </motion.div>
             </div>
+
+            <MatchModal
+                isOpen={isMatchModalOpen}
+                onClose={() => setIsMatchModalOpen(false)}
+            />
         </section>
     );
 };

@@ -47,7 +47,7 @@ export interface PatientListItemUI {
 
 export const psychologistService = {
     async getVerifiedPsychologists(): Promise<PsychologistUI[]> {
-        const data = await fetchClient('/psychologist/verified');
+        const data = await fetchClient('/psychologist/verified', { skipAuth: true });
 
         if (!data) return [];
         return this.mapToUI(data);
@@ -151,7 +151,7 @@ export const psychologistService = {
     },
 
     async getPsychologistById(id: number): Promise<PsychologistProfileUI | null> {
-        const psy = await fetchClient(`/psychologist/${id}`);
+        const psy = await fetchClient(`/psychologist/${id}`, { skipAuth: true });
         if (!psy) return null;
         return this.mapProfileToUI(psy);
     },
@@ -182,7 +182,7 @@ export const psychologistService = {
     },
 
     async getServices(id: number) {
-        return fetchClient(`/psychologist/${id}/services`);
+        return fetchClient(`/psychologist/${id}/services`, { skipAuth: true });
     },
 
     async updateService(id: number, serviceData: { therapyId: number, rate: number, isActive: boolean }) {
@@ -193,7 +193,7 @@ export const psychologistService = {
     },
 
     async getSchedule(id: number) {
-        return fetchClient(`/psychologist/${id}/schedule`);
+        return fetchClient(`/psychologist/${id}/schedule`, { skipAuth: true });
     },
 
     async updateSchedule(id: number, schedules: { dayOfWeek: number, startTime: string, endTime: string }[]) {

@@ -60,7 +60,8 @@ export const reviewService = {
         pageSize: number = 10
     ): Promise<PsychologistReviewsResponse> {
         const result = await fetchClient<PsychologistReviewsResponse>(
-            `/reviews/psychologist/${psychologistId}?pageNumber=${pageNumber}&pageSize=${pageSize}`
+            `/reviews/psychologist/${psychologistId}?pageNumber=${pageNumber}&pageSize=${pageSize}`,
+            { skipAuth: true }
         );
 
         return (

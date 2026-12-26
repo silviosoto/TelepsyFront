@@ -13,13 +13,13 @@ export interface CityUI {
 
 export const locationService = {
     async getDepartments(): Promise<DepartmentUI[]> {
-        const data = await fetchClient('/location/departments');
+        const data = await fetchClient('/location/departments', { skipAuth: true });
         return data || [];
     },
 
     async getCities(departmentId: number): Promise<CityUI[]> {
         if (!departmentId) return [];
-        const data = await fetchClient(`/location/departments/${departmentId}/cities`);
+        const data = await fetchClient(`/location/departments/${departmentId}/cities`, { skipAuth: true });
         return data || [];
     }
 };
