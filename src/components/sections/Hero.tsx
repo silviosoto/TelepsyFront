@@ -36,7 +36,7 @@ export const Hero = () => {
                     </h1>
 
                     <p className="text-lg text-foreground/70 mb-8 leading-relaxed max-w-lg">
-                        Sin listas de espera, desde la comodidad de tu hogar. Profesionales verificados listos para escucharte.
+                        Sin listas de espera y desde donde te sientas cómodo. Psicólogos con ReTHUS verificado, agenda en línea y videollamadas privadas integradas en una sola plataforma.
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-4 mb-10">
@@ -59,15 +59,30 @@ export const Hero = () => {
                         </Link>
                     </div>
 
-                    <div className="flex items-center gap-6 text-sm text-foreground/60">
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-sm text-foreground/65 mb-6">
                         <div className="flex items-center gap-2">
-                            <CheckCircle className="w-4 h-4 text-primary" />
+                            <CheckCircle className="w-4 h-4 text-primary shrink-0" />
+                            <span>ReTHUS Verificado</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <CheckCircle className="w-4 h-4 text-primary shrink-0" />
+                            <span>Videollamada Integrada</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <CheckCircle className="w-4 h-4 text-primary shrink-0" />
                             <span>100% Confidencial</span>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <CheckCircle className="w-4 h-4 text-primary" />
-                            <span>Profesionales Verificados</span>
-                        </div>
+                    </div>
+
+                    <div className="pt-4 border-t border-foreground/10 max-w-lg">
+                        <Link
+                            href="/#para-psicologos"
+                            onClick={() => trackCtaClick("hero_for_psychologists", "hero", "/#para-psicologos")}
+                            className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground/70 hover:text-primary transition-colors"
+                        >
+                            <span>¿Eres psicólogo?</span>
+                            <span className="text-primary font-semibold">Conoce cómo impulsar tu consulta &rarr;</span>
+                        </Link>
                     </div>
                 </motion.div>
 

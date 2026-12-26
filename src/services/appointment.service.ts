@@ -80,7 +80,9 @@ export const appointmentService = {
     },
 
     async getAvailableSlots(psychologistId: number, date: string, durationMinutes: number = 60) {
-        return fetchClient(`/appointments/available-slots/${psychologistId}?date=${date}&durationMinutes=${durationMinutes}`);
+        return fetchClient(`/appointments/available-slots/${psychologistId}?date=${date}&durationMinutes=${durationMinutes}`, {
+            skipAuth: true,
+        });
     },
 
     async cancelAppointment(id: number) {

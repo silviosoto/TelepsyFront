@@ -90,7 +90,9 @@ export interface PsychologistMatchResult {
 
 export const matchingService = {
     async getOptions(): Promise<MatchingOptions> {
-        const response = await fetchClient<ApiResult<MatchingOptions>>("/matching/options");
+        const response = await fetchClient<ApiResult<MatchingOptions>>("/matching/options", {
+            skipAuth: true,
+        });
         if (!response || !response.isSuccess || !response.data) {
             throw new Error(response?.errors?.[0]?.message || "No se pudieron cargar las opciones de búsqueda.");
         }
@@ -101,6 +103,7 @@ export const matchingService = {
         const response = await fetchClient<ApiResult<PagedResult<PsychologistMatchResult>>>("/psychologists/match", {
             method: "POST",
             body: JSON.stringify(request),
+            skipAuth: true,
         });
 
         if (!response || !response.isSuccess || !response.data) {

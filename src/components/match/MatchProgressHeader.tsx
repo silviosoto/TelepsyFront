@@ -6,6 +6,7 @@ import { ShieldCheck } from "lucide-react";
 interface MatchProgressHeaderProps {
     currentStep: 1 | 2 | 3;
     totalSteps?: number;
+    isDashboard?: boolean;
 }
 
 const STEP_LABELS: Record<1 | 2 | 3, string> = {
@@ -14,7 +15,11 @@ const STEP_LABELS: Record<1 | 2 | 3, string> = {
     3: "Ubicación",
 };
 
-export function MatchProgressHeader({ currentStep, totalSteps = 3 }: MatchProgressHeaderProps) {
+export function MatchProgressHeader({
+    currentStep,
+    totalSteps = 3,
+    isDashboard = false,
+}: MatchProgressHeaderProps) {
     const progressPercent = (currentStep / totalSteps) * 100;
 
     return (
@@ -30,7 +35,11 @@ export function MatchProgressHeader({ currentStep, totalSteps = 3 }: MatchProgre
                 </div>
                 <div className="inline-flex items-center gap-1.5 text-xs text-foreground/50">
                     <ShieldCheck className="w-4 h-4 text-teal-600" />
-                    <span>Toma menos de 30 s · Tus respuestas son privadas</span>
+                    <span>
+                        {isDashboard
+                            ? "Toma menos de 30 s · Tus respuestas son privadas"
+                            : "Sin registro · Toma menos de 30 s · Tus respuestas son privadas"}
+                    </span>
                 </div>
             </div>
 

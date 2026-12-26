@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, User, Briefcase, Mail, Lock, Phone, AlertTriangle, Award } from "lucide-react";
@@ -8,7 +8,7 @@ import { Logo } from "@/components/Logo";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { API_CONFIG } from "@/config";
 import { AuthResponse, authService } from "@/services/auth.service";
 import { trackRegisterRoleSwitch, trackSignUp } from "@/lib/analytics";
@@ -56,9 +56,20 @@ function extractRegisterErrorMessage(data: unknown): string {
     return fallback;
 }
 
-export default function RegisterPage() {
-    const [role, setRole] = useState<Role>(Role.PATIENT);
+function resolveInitialRole(roleParam: string | null): Role {
+    return roleParam?.toLowerCase() === "psychologist" ? Role.PSYCHOLOGIST : Role.PATIENT;
+}
+
+function RegisterPageContent() {
+    const searchParams = useSearchParams();
+    const roleParam = searchParams.get("role");
+    const [role, setRole] = useState<Role>(() => resolveInitialRole(roleParam));
     const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (!roleParam) return;
+        setRole(resolveInitialRole(roleParam));
+    }, [roleParam]);
     const [formData, setFormData] = useState({
         firstName: "",
         lastName: "",
@@ -407,5 +418,19 @@ export default function RegisterPage() {
                 </div>
             </div>
         </div>
+    );
+}
+
+export default function RegisterPage() {
+    return (
+        <Suspense
+            fallback={
+                <div className="min-h-screen bg-background flex items-center justify-center">
+                    <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
+                </div>
+            }
+        >
+            <RegisterPageContent />
+        </Suspense>
     );
 }

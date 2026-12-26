@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Sparkles, AlertTriangle, RotateCcw } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/sections/Footer";
 import { Button } from "@/components/Button";
@@ -18,9 +18,15 @@ import { trackMatchCompleted, trackMatchStep } from "@/lib/analytics";
 
 interface MatchWizardProps {
     isDashboard?: boolean;
+    isModal?: boolean;
+    onStepChange?: (step: 1 | 2 | 3 | "analyzing" | "results") => void;
 }
 
-export function MatchWizard({ isDashboard = false }: MatchWizardProps) {
+export function MatchWizard({
+    isDashboard = false,
+    isModal = false,
+    onStepChange,
+}: MatchWizardProps) {
     const {
         options,
         cities,
@@ -32,6 +38,8 @@ export function MatchWizard({ isDashboard = false }: MatchWizardProps) {
         results,
         isSearching,
         error,
+        optionsError,
+        reloadOptions,
         updateFormState,
         toggleSpecialty,
         toggleTimeBand,
@@ -57,6 +65,10 @@ export function MatchWizard({ isDashboard = false }: MatchWizardProps) {
     const lastTrackedResultKeyRef = useRef<string | null>(null);
 
     useEffect(() => {
+        onStepChange?.(step);
+    }, [step, onStepChange]);
+
+    useEffect(() => {
         if (step === 1 || step === 2 || step === 3) {
             trackMatchStep(step, surface);
         }
@@ -78,18 +90,22 @@ export function MatchWizard({ isDashboard = false }: MatchWizardProps) {
         });
     }, [step, results, isSearching, formState, surface]);
 
+    const showChrome = !isDashboard && !isModal;
+
     return (
-        <main className={isDashboard ? "min-h-0" : "min-h-screen bg-background flex flex-col"}>
-            {!isDashboard && <Navbar />}
+        <main className={showChrome ? "min-h-screen bg-background flex flex-col" : "min-h-0"}>
+            {showChrome && <Navbar />}
 
             <section
                 className={
-                    isDashboard
-                        ? "pb-12"
-                        : "flex-1 pt-28 md:pt-32 pb-20 px-4 sm:px-6 relative overflow-hidden"
+                    isModal
+                        ? "p-5 sm:p-7 md:p-8"
+                        : isDashboard
+                            ? "pb-12"
+                            : "flex-1 pt-28 md:pt-32 pb-20 px-4 sm:px-6 relative overflow-hidden"
                 }
             >
-                {!isDashboard && (
+                {showChrome && (
                     <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-96 pointer-events-none -z-10">
                         <div className="absolute top-10 left-1/4 w-72 h-72 bg-primary/8 rounded-full blur-3xl" />
                         <div className="absolute top-16 right-1/4 w-72 h-72 bg-teal-500/8 rounded-full blur-3xl" />
@@ -104,7 +120,7 @@ export function MatchWizard({ isDashboard = false }: MatchWizardProps) {
                                 <Sparkles className="w-3.5 h-3.5" />
                                 Recomendación personalizada
                             </div>
-                            <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2">
+                            <h1 className="text-2xl md:text-4xl font-bold text-foreground mb-2">
                                 Psicólogos recomendados para ti
                             </h1>
                             <p className="text-foreground/65 text-sm md:text-base">
@@ -115,8 +131,31 @@ export function MatchWizard({ isDashboard = false }: MatchWizardProps) {
 
                     {/* Wizard Card */}
                     {isWizardStep && (
-                        <div className="bg-white rounded-3xl p-6 sm:p-8 md:p-10 shadow-xl shadow-primary/5 border border-glass-border">
-                            <MatchProgressHeader currentStep={step} />
+                        <div
+                            className={
+                                isModal
+                                    ? ""
+                                    : "bg-white rounded-3xl p-6 sm:p-8 md:p-10 shadow-xl shadow-primary/5 border border-glass-border"
+                            }
+                        >
+                            <MatchProgressHeader currentStep={step} isDashboard={isDashboard} />
+
+                            {optionsError && (
+                                <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3">
+                                    <div className="flex items-start gap-2.5 text-sm text-amber-900">
+                                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                        <span>{optionsError}</span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => void reloadOptions()}
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900 hover:text-primary transition-colors cursor-pointer"
+                                    >
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                        Reintentar
+                                    </button>
+                                </div>
+                            )}
 
                             <AnimatePresence mode="wait">
                                 <motion.div
@@ -207,7 +246,13 @@ export function MatchWizard({ isDashboard = false }: MatchWizardProps) {
 
                     {/* Analyzing State */}
                     {step === "analyzing" && (
-                        <div className="bg-white rounded-3xl shadow-xl shadow-primary/5 border border-glass-border">
+                        <div
+                            className={
+                                isModal
+                                    ? ""
+                                    : "bg-white rounded-3xl shadow-xl shadow-primary/5 border border-glass-border"
+                            }
+                        >
                             <MatchAnalyzingState />
                         </div>
                     )}
@@ -235,7 +280,7 @@ export function MatchWizard({ isDashboard = false }: MatchWizardProps) {
                 </div>
             </section>
 
-            {!isDashboard && <Footer />}
+            {showChrome && <Footer />}
         </main>
     );
 }

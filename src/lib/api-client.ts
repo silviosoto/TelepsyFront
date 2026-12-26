@@ -4,6 +4,7 @@ const API_URL = API_CONFIG.BASE_URL;
 
 interface RequestOptions extends RequestInit {
     token?: string;
+    skipAuth?: boolean;
 }
 
 export function clearAuthSession() {
@@ -38,7 +39,10 @@ export async function fetchClient<T = any>(endpoint: string, options: RequestOpt
         headers.set('Content-Type', 'application/json');
     }
 
-    const token = options.token ?? (typeof window !== 'undefined' ? localStorage.getItem('token') : null);
+    const { skipAuth = false, token: explicitToken, ...fetchOptions } = options;
+    const token = skipAuth
+        ? null
+        : (explicitToken ?? (typeof window !== 'undefined' ? localStorage.getItem('token') : null));
 
     if (token) {
         if (isTokenExpired(token)) {
@@ -57,7 +61,7 @@ export async function fetchClient<T = any>(endpoint: string, options: RequestOpt
         : `${endpoint}?_t=${Date.now()}`;
 
     const config: RequestInit = {
-        ...options,
+        ...fetchOptions,
         headers,
         cache: 'no-store'
     };
@@ -66,7 +70,7 @@ export async function fetchClient<T = any>(endpoint: string, options: RequestOpt
         const response = await fetch(`${API_URL}${urlWithCacheBust}`, config);
 
         if (!response.ok) {
-            if (response.status === 401 || response.status === 403) {
+            if (!skipAuth && (response.status === 401 || response.status === 403)) {
                 clearAuthSession();
                 if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
                     window.location.href = '/login';
@@ -80,7 +84,7 @@ export async function fetchClient<T = any>(endpoint: string, options: RequestOpt
                     ? Object.values(errorBody.errors).flat()[0]
                     : undefined;
             const message = errorBody.message || structuredErrorMessage || errorBody.error || `Error ${response.status}: ${response.statusText}`;
-            throw new Error(response.status === 401 || response.status === 403 ? 'Tu sesión ha expirado. Inicia sesión nuevamente.' : message);
+            throw new Error(!skipAuth && (response.status === 401 || response.status === 403) ? 'Tu sesión ha expirado. Inicia sesión nuevamente.' : message);
         }
 
         const contentType = response.headers.get('content-type');

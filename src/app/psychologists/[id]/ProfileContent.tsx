@@ -12,6 +12,7 @@ import { Footer } from "@/components/sections/Footer";
 import { Button } from "@/components/Button";
 import { psychologistService, PsychologistProfileUI } from "@/services/psychologist.service";
 import { appointmentService } from "@/services/appointment.service";
+import { authService } from "@/services/auth.service";
 import { PsychologistReviewsResponse, reviewService } from "@/services/review.service";
 import { parseApiDate } from "@/lib/utils";
 import {
@@ -54,8 +55,7 @@ export function ProfileContent({ isDashboard = false }: { isDashboard?: boolean 
 
     useEffect(() => {
         const fetchPatientPackages = async () => {
-            const token = localStorage.getItem("token");
-            if (token) {
+            if (authService.isAuthenticated() && authService.getRole() === "Patient") {
                 try {
                     const packages = await appointmentService.getMyPackages();
                     setPatientPackages(packages);

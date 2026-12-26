@@ -54,31 +54,26 @@ export function usePsychologistMatch() {
     const [results, setResults] = useState<PagedResult<PsychologistMatchResult> | null>(null);
     const [isSearching, setIsSearching] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [optionsError, setOptionsError] = useState<string | null>(null);
+
+    const loadOptions = useCallback(async () => {
+        setIsLoadingOptions(true);
+        setOptionsError(null);
+        try {
+            const data = await matchingService.getOptions();
+            setOptions(data);
+        } catch (err) {
+            console.error("Failed to load matching options:", err);
+            setOptionsError("No pudimos cargar las opciones. Puedes reintentar o continuar con orientación general.");
+        } finally {
+            setIsLoadingOptions(false);
+        }
+    }, []);
 
     // Load matching options on mount
     useEffect(() => {
-        let isMounted = true;
-        const load = async () => {
-            setIsLoadingOptions(true);
-            try {
-                const data = await matchingService.getOptions();
-                if (isMounted) {
-                    setOptions(data);
-                }
-            } catch (err) {
-                console.error("Failed to load matching options:", err);
-                if (isMounted) {
-                    setError("No pudimos cargar las opciones. Intenta recargar la página.");
-                }
-            } finally {
-                if (isMounted) setIsLoadingOptions(false);
-            }
-        };
-        load();
-        return () => {
-            isMounted = false;
-        };
-    }, []);
+        void loadOptions();
+    }, [loadOptions]);
 
     // Rehydrate saved session state if user comes back from a psychologist profile
     useEffect(() => {
@@ -247,6 +242,8 @@ export function usePsychologistMatch() {
         results,
         isSearching,
         error,
+        optionsError,
+        reloadOptions: loadOptions,
         updateFormState,
         toggleSpecialty,
         toggleTimeBand,
