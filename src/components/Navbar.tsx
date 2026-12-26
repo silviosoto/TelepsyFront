@@ -8,13 +8,15 @@ import { Button } from "./Button";
 import { Logo } from "./Logo";
 import { cn } from "../lib/utils";
 import { authService } from "@/services/auth.service";
+import { trackCtaClick } from "@/lib/analytics";
 import { UserAvatar } from "./dashboard/UserAvatar";
 
 const navLinks = [
     { name: "Match Ideal", href: "/match" },
     { name: "Especialistas", href: "/psychologists" },
     { name: "Cómo funciona", href: "/#how-it-works" },
-    { name: "Testimonios", href: "/#testimonials" },
+    { name: "Para Psicólogos", href: "/#para-psicologos" },
+    { name: "Preguntas", href: "/#faq" },
 ];
 
 export const Navbar = () => {
@@ -66,6 +68,11 @@ export const Navbar = () => {
                                     <Link
                                         key={link.name}
                                         href={href}
+                                        onClick={() => {
+                                            if (link.name === "Para Psicólogos") {
+                                                trackCtaClick("nav_for_psychologists", "navbar", href);
+                                            }
+                                        }}
                                         className="text-sm font-medium text-foreground/80 hover:text-primary transition-colors"
                                     >
                                         {link.name}
@@ -130,7 +137,12 @@ export const Navbar = () => {
                                         key={link.name}
                                         href={href}
                                         className="text-lg font-medium text-foreground/80 hover:text-primary py-2"
-                                        onClick={() => setIsMobileMenuOpen(false)}
+                                        onClick={() => {
+                                            if (link.name === "Para Psicólogos") {
+                                                trackCtaClick("nav_for_psychologists", "navbar_mobile", href);
+                                            }
+                                            setIsMobileMenuOpen(false);
+                                        }}
                                     >
                                         {link.name}
                                     </Link>

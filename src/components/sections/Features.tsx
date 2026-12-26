@@ -1,29 +1,29 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Check, ShieldCheck, HeartPulse, Laptop } from "lucide-react";
+import { CalendarRange, ShieldCheck, HeartPulse, Video } from "lucide-react";
 
 export const Features = () => {
     const features = [
         {
             icon: <HeartPulse className="w-12 h-12 text-primary mb-4" />,
             title: "Matching Personalizado",
-            description: "Nuestro algoritmo considera tus necesidades clínicas, estilo de vida y preferencias personales."
+            description: "Conectamos tus necesidades, especialidad buscada y disponibilidad horaria con psicólogos compatibles sin listas de espera."
         },
         {
             icon: <ShieldCheck className="w-12 h-12 text-primary mb-4" />,
-            title: "Verificación Rigurosa",
-            description: "Solo aceptamos al top 5% de los psicólogos que aplican. Verificamos títulos, experiencia y ética."
+            title: "Verificación ReTHUS Real",
+            description: "Validamos manualmente el número de ReTHUS y la hoja de vida de cada especialista antes de activar su perfil en Salumia."
         },
         {
-            icon: <Laptop className="w-12 h-12 text-primary mb-4" />,
-            title: "Tecnología Segura",
-            description: "Plataforma encriptada end-to-end. Tus datos y conversaciones son confidenciales."
+            icon: <Video className="w-12 h-12 text-primary mb-4" />,
+            title: "Videollamada y Privacidad",
+            description: "Atiende tus sesiones por videollamada privada dentro de Salumia, con resguardo confidencial de tus datos (Ley 1581)."
         },
         {
-            icon: <Check className="w-12 h-12 text-primary mb-4" />,
-            title: "Flexibilidad Total",
-            description: "Cancela o reprograma tus sesiones con facilidad. Compra paquetes con descuento."
+            icon: <CalendarRange className="w-12 h-12 text-primary mb-4" />,
+            title: "Flexibilidad y Paquetes",
+            description: "Agenda sesiones individuales o compra paquetes con ahorro y lleva el control de tus citas desde tu panel personal."
         }
     ];
 

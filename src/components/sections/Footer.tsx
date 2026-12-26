@@ -89,7 +89,9 @@ export const Footer = () => {
                     <ul className="space-y-2">
                         <li><Link href="/#how-it-works" className="hover:text-primary transition-colors">Cómo funciona</Link></li>
                         <li><Link href="/psychologists" className="hover:text-primary transition-colors">Nuestros Psicólogos</Link></li>
-                        <li><Link href="#" className="hover:text-primary transition-colors">Precios</Link></li>
+                        <li><Link href="/#para-psicologos" className="hover:text-primary transition-colors">Para Psicólogos</Link></li>
+                        <li><Link href="/register?role=psychologist" className="hover:text-primary transition-colors">Únete como Psicólogo</Link></li>
+                        <li><Link href="/#faq" className="hover:text-primary transition-colors">Preguntas frecuentes</Link></li>
                         <li><Link href="#" className="hover:text-primary transition-colors">Empresas</Link></li>
                     </ul>
                 </div>

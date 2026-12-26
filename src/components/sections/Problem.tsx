@@ -34,7 +34,7 @@ export const Problem = () => {
                 <div className="text-center max-w-2xl mx-auto mb-16">
                     <h2 className="text-3xl font-bold text-foreground mb-4">¿Te sientes identificado?</h2>
                     <p className="text-foreground/70">
-                        No estás solo. Miles de profesionales en Colombia enfrentan estos desafíos diariamente.
+                        No estás solo. Miles de personas en Colombia enfrentan estos desafíos diariamente.
                         Reconocerlo es el primer paso.
                     </p>
                 </div>

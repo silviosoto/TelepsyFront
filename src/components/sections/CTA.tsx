@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "../Button";
@@ -48,6 +49,24 @@ export const CTA = () => {
                     <p className="mt-6 text-sm text-white/60">
                         Match gratuito con IA • Sin registro ni compromiso
                     </p>
+                    <div className="mt-6 pt-6 border-t border-white/15">
+                        <Link
+                            href="/register?role=psychologist"
+                            onClick={() =>
+                                trackCtaClick(
+                                    "psychologist_register_cta",
+                                    "landing_cta",
+                                    "/register?role=psychologist"
+                                )
+                            }
+                            className="inline-flex items-center gap-1.5 text-sm font-medium text-white/85 hover:text-white transition-colors"
+                        >
+                            <span>¿Eres psicólogo?</span>
+                            <span className="underline underline-offset-4 font-semibold">
+                                Únete a la red de especialistas de Salumia &rarr;
+                            </span>
+                        </Link>
+                    </div>
                 </motion.div>
             </div>
 

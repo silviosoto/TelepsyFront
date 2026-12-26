@@ -1,9 +1,11 @@
 import { Navbar } from "@/components/Navbar";
 import { CTA } from "@/components/sections/CTA";
+import { FAQ } from "@/components/sections/FAQ";
+import { FeaturedSpecialists } from "@/components/sections/FeaturedSpecialists";
 import { Features } from "@/components/sections/Features";
 import { Footer } from "@/components/sections/Footer";
+import { ForPsychologists } from "@/components/sections/ForPsychologists";
 import { Hero } from "@/components/sections/Hero";
-import { Problem } from "@/components/sections/Problem";
 import { Solution } from "@/components/sections/Solution";
 import { Testimonials } from "@/components/sections/Testimonials";
 import type { Metadata } from "next";
@@ -22,10 +24,12 @@ export default function Home() {
     <main className="flex min-h-screen flex-col bg-background selection:bg-primary/20 selection:text-primary">
       <Navbar />
       <Hero />
-      <Problem />
       <Solution />
+      <FeaturedSpecialists />
       <Features />
+      <ForPsychologists />
       <Testimonials />
+      <FAQ />
       <CTA />
       <Footer />
     </main>
